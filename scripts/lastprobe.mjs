@@ -384,6 +384,37 @@ async function messen() {
     monteur.from("zeiteintraege").select("*").eq("datum", heute)
   );
 
+  // Zeitkonto: alter Weg gegen neuen (Migration 0086). Beide als Monteur,
+  // denn genau dort war der alte Weg teuer.
+  console.log("\nZeitkonto – alter Weg gegen neuen:\n");
+  const jahrVon = `${new Date().getFullYear()}-01-01`;
+  const jahrBis = `${new Date().getFullYear()}-12-31`;
+  const { data: ich } = await monteur.auth.getUser();
+
+  await messung("ALT: Sicht, Einträge einer Person/Jahr", laeufe, () =>
+    monteur
+      .from("v_zeiteintraege")
+      .select("datum, menge_stunden")
+      .eq("mitarbeiter_id", ich.user.id)
+      .eq("vorlaeufig", false)
+      .gte("datum", jahrVon)
+      .lte("datum", jahrBis)
+  );
+  await messung("NEU: zeitkonto_ist_je_tag()", laeufe, () =>
+    monteur.rpc("zeitkonto_ist_je_tag", {
+      p_mitarbeiter: ich.user.id,
+      p_von: jahrVon,
+      p_bis: jahrBis,
+    })
+  );
+  await messung("NEU: zeitkonto_buchungen_je_monat()", laeufe, () =>
+    monteur.rpc("zeitkonto_buchungen_je_monat", {
+      p_mitarbeiter: ich.user.id,
+      p_von: jahrVon,
+      p_bis: jahrBis,
+    })
+  );
+
   // Gibt PostgREST überhaupt alles heraus? Zwei Messungen oben endeten bei
   // exakt 1000 Zeilen – das riecht nach einer Obergrenze, nicht nach Zufall.
   const { count: echteAnzahl } = await admin
