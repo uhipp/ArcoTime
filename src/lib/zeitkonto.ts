@@ -131,18 +131,22 @@ export async function ladeZeitkonto(
       .select("von, bis, belastet_ferien")
       .lte("von", bis)
       .gte("bis", von),
-    supabase
-      .from("v_zeiteintraege")
-      .select("datum, menge_stunden")
-      .eq("mitarbeiter_id", mitarbeiterId)
-      .eq("vorlaeufig", false)
-      .gte("datum", von)
-      .lte("datum", bis),
-    supabase
-      .from("zeitkonto_buchungen")
-      .select("datum, stunden")
-      .eq("mitarbeiter_id", mitarbeiterId)
-      .lte("datum", bis),
+    // Summiert in der Datenbank (0086), aus zwei Gründen: PostgREST gibt
+    // höchstens 1000 Zeilen heraus und hätte den Saldo bei fünf Positionen
+    // am Tag still gekürzt – und v_zeiteintraege verknüpft Kunden,
+    // Aufträge und Artikel, deren Sichtbarkeitsregeln eine Person ohne
+    // Adminrechte das Zehnfache pro Zeile kosten. Gebraucht wird von
+    // alledem nichts.
+    supabase.rpc("zeitkonto_ist_je_tag", {
+      p_mitarbeiter: mitarbeiterId,
+      p_von: von,
+      p_bis: bis,
+    }),
+    supabase.rpc("zeitkonto_buchungen_je_monat", {
+      p_mitarbeiter: mitarbeiterId,
+      p_von: von,
+      p_bis: bis,
+    }),
     supabase
       .from("organisationen")
       .select("feiertage_im_sollstunden_enthalten")
@@ -196,24 +200,26 @@ export async function ladeZeitkonto(
     return null;
   };
 
+  // Je Tag kommt jetzt genau eine Zeile – die Summe bildet die Datenbank.
+  // Die Prüfung auf > 0 bleibt: Ein Tag ohne Arbeitszeit gehört nicht in
+  // die Tabelle, sonst erschiene er als gearbeiteter Tag mit null Stunden.
   const istProTag = new Map<string, number>();
-  for (const z of eintraege ?? []) {
-    const stunden = Number(z.menge_stunden ?? 0);
-    if (stunden > 0) istProTag.set(z.datum, (istProTag.get(z.datum) ?? 0) + stunden);
+  for (const z of (eintraege ?? []) as { datum: string; stunden: number | null }[]) {
+    const stunden = Number(z.stunden ?? 0);
+    if (stunden > 0) istProTag.set(z.datum, stunden);
   }
 
   // Buchungen vor diesem Jahr bilden den Startsaldo – so lässt sich ein
   // bestehender Saldo bei der Einführung einmal einbuchen und wandert
   // danach von Jahr zu Jahr mit.
+  // monat = 0 ist die Summe aller Buchungen VOR diesem Jahr (0086) – das
+  // ist dieselbe Unterscheidung wie vorher, nur eine Ebene tiefer.
   let startsaldo = 0;
   const buchungProMonat = new Map<number, number>();
-  for (const b of buchungen ?? []) {
-    const stunden = Number(b.stunden);
-    if (b.datum < von) startsaldo += stunden;
-    else {
-      const monat = Number(b.datum.slice(5, 7));
-      buchungProMonat.set(monat, (buchungProMonat.get(monat) ?? 0) + stunden);
-    }
+  for (const b of (buchungen ?? []) as { monat: number; stunden: number | null }[]) {
+    const stunden = Number(b.stunden ?? 0);
+    if (b.monat === 0) startsaldo = stunden;
+    else buchungProMonat.set(b.monat, stunden);
   }
 
   // Abgeschlossene Monate gelten, wie sie festgehalten wurden.

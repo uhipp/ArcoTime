@@ -1,4 +1,5 @@
 import { redirect } from "next/navigation";
+import { alleZeilen } from "@/lib/alle-zeilen";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
 import { getCurrentProfile, getCurrentOrganisation } from "@/lib/get-profile";
@@ -58,23 +59,37 @@ export default async function AbschlussPage({
   const monatVon = `${gewaehltesJahr}-${String(gewaehlterMonat).padStart(2, "0")}-01`;
   const monatBis = `${gewaehltesJahr}-${String(gewaehlterMonat).padStart(2, "0")}-${letzterTag}`;
 
-  const [{ data: abschluesse }, { data: offeneRapporte }] = await Promise.all([
+  const [{ data: abschluesse }, offeneRapporte] = await Promise.all([
     supabase
       .from("monatsabschluesse")
       .select("id, mitarbeiter_id, soll_stunden, ist_stunden, saldo_ende, ferien_bezogen_tage, offene_rapporte, abgeschlossen_am")
       .eq("jahr", gewaehltesJahr)
       .eq("monat", gewaehlterMonat),
-    supabase
-      .from("rapporte")
-      .select("id, mitarbeiter_id")
-      .eq("status", "offen")
-      .gte("datum", monatVon)
-      .lte("datum", monatBis),
+    // Seitenweise: PostgREST gibt höchstens 1000 Zeilen heraus. Die
+    // Sperre beim Abschluss selbst zählt über count() und ist davon nicht
+    // betroffen – diese Anzeige schon, und sie würde zu WENIGE offene
+    // Rapporte melden. Eine zu kleine Zahl an der Stelle, wo jemand
+    // entscheidet "da ist nichts mehr offen", ist die falsche Richtung.
+    alleZeilen<{ id: string; mitarbeiter_id: string }>(
+      (vonZeile, bisZeile) =>
+        supabase
+          .from("rapporte")
+          .select("id, mitarbeiter_id")
+          .eq("status", "offen")
+          .gte("datum", monatVon)
+          .lte("datum", monatBis)
+          .order("id", { ascending: true })
+          .range(vonZeile, bisZeile) as unknown as PromiseLike<{
+          data: { id: string; mitarbeiter_id: string }[] | null;
+          error: { message: string } | null;
+        }>,
+      { schluessel: (r) => r.id }
+    ),
   ]);
 
   const abschlussVon = new Map((abschluesse ?? []).map((a) => [a.mitarbeiter_id, a]));
   const offeneJePerson = new Map<string, number>();
-  for (const r of offeneRapporte ?? []) {
+  for (const r of offeneRapporte.daten) {
     offeneJePerson.set(r.mitarbeiter_id, (offeneJePerson.get(r.mitarbeiter_id) ?? 0) + 1);
   }
 
