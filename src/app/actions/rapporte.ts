@@ -80,7 +80,7 @@ function planzeitenAus(formData: FormData) {
   };
 
   // geplant_fuer wird seit 0045 nicht mehr geschrieben: Wer eingeplant
-  // ist, steht in rapport_beteiligte. Zwei Quellen für dieselbe Aussage
+  // ist, steht in rapport_mitarbeiter. Zwei Quellen für dieselbe Aussage
   // laufen auseinander.
   return {
     geplant_von: zeitstempel("geplant_von_zeit"),
@@ -122,7 +122,7 @@ export async function erstelleRapport(
   // Die verantwortliche Person gehört zum Einsatz – ohne sie stünde ein
   // frisch angelegter Rapport in der Disposition in keiner Spalte.
   await supabase
-    .from("rapport_beteiligte")
+    .from("rapport_mitarbeiter")
     .upsert(
       { rapport_id: neuer.id, mitarbeiter_id: werte.mitarbeiter_id ?? userData.user?.id },
       { onConflict: "rapport_id,mitarbeiter_id" }
@@ -199,7 +199,7 @@ export async function aktualisiereRapport(
   // mitfährt, entscheidet die Disposition, nicht ein Nebeneffekt.
   if (werte.mitarbeiter_id) {
     await supabase
-      .from("rapport_beteiligte")
+      .from("rapport_mitarbeiter")
       .upsert(
         { rapport_id: id, mitarbeiter_id: werte.mitarbeiter_id },
         { onConflict: "rapport_id,mitarbeiter_id" }
@@ -221,6 +221,7 @@ export async function loescheRapport(id: string) {
   // wurden die Positionen nur gelöst; das hat verrechenbare Arbeit
   // erfunden, die es nie gab.)
   const { data: positionen } = await supabase
+    // abfrage-ok: Positionen EINES Rapports
     .from("zeiteintraege")
     .select("id, beleg_id")
     .eq("rapport_id", id);
@@ -669,11 +670,12 @@ export async function freieZeitenAm(argumente: {
   // Belegung über die Beteiligten (0045): Eine Person ist belegt, sobald
   // sie an einem Einsatz teilnimmt – nicht nur, wenn sie ihn verantwortet.
   const { data } = await supabase
+    // abfrage-ok: eine Person, ein Tag
     .from("rapporte")
     .select(
-      "id, geplant_von, geplant_bis, projekte(kunden(name, vorname)), rapport_beteiligte!inner(mitarbeiter_id)"
+      "id, geplant_von, geplant_bis, projekte(kunden(name, vorname)), rapport_mitarbeiter!inner(mitarbeiter_id)"
     )
-    .eq("rapport_beteiligte.mitarbeiter_id", mitarbeiterId)
+    .eq("rapport_mitarbeiter.mitarbeiter_id", mitarbeiterId)
     .eq("datum", datum)
     .neq("status", "storniert")
     .not("geplant_von", "is", null)
@@ -1014,7 +1016,7 @@ export async function fuegeGruppeHinzu(rapportId: string, formData: FormData) {
     );
   }
 
-  const { error } = await supabase.from("rapport_beteiligte").upsert(
+  const { error } = await supabase.from("rapport_mitarbeiter").upsert(
     mitglieder.map((m) => ({ rapport_id: rapportId, mitarbeiter_id: m.mitarbeiter_id })),
     { onConflict: "rapport_id,mitarbeiter_id" }
   );
@@ -1046,7 +1048,7 @@ export async function fuegeBeteiligtenHinzu(
   }
 
   const { error } = await supabase
-    .from("rapport_beteiligte")
+    .from("rapport_mitarbeiter")
     .upsert(
       { rapport_id: rapportId, mitarbeiter_id: mitarbeiterId },
       { onConflict: "rapport_id,mitarbeiter_id" }
@@ -1084,7 +1086,7 @@ export async function entferneBeteiligten(rapportId: string, mitarbeiterId: stri
   }
 
   const { error } = await supabase
-    .from("rapport_beteiligte")
+    .from("rapport_mitarbeiter")
     .delete()
     .eq("rapport_id", rapportId)
     .eq("mitarbeiter_id", mitarbeiterId);
@@ -1140,6 +1142,7 @@ export async function ersetzeBeteiligten(
   // Buchhaltung, und wessen Stunden dort verrechnet wurden, ändert man
   // nicht nachträglich.
   const { data: exportiert } = await supabase
+    // abfrage-ok: ein Rapport, eine Person
     .from("zeiteintraege")
     .select("id")
     .eq("rapport_id", rapportId)
@@ -1158,7 +1161,7 @@ export async function ersetzeBeteiligten(
   // alte entfernen. In dieser Reihenfolge ist der Einsatz zu keinem
   // Zeitpunkt ohne Zuständigen.
   const { error: aufnahmeFehler } = await supabase
-    .from("rapport_beteiligte")
+    .from("rapport_mitarbeiter")
     .upsert(
       { rapport_id: rapportId, mitarbeiter_id: neu },
       { onConflict: "rapport_id,mitarbeiter_id" }
@@ -1182,7 +1185,7 @@ export async function ersetzeBeteiligten(
   }
 
   await supabase
-    .from("rapport_beteiligte")
+    .from("rapport_mitarbeiter")
     .delete()
     .eq("rapport_id", rapportId)
     .eq("mitarbeiter_id", alt);

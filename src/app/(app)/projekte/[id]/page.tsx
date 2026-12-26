@@ -1,4 +1,5 @@
 import { notFound } from "next/navigation";
+import { alleZeilen } from "@/lib/alle-zeilen";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
 import { getCurrentProfile } from "@/lib/get-profile";
@@ -391,15 +392,28 @@ async function RapporteReiter({
   begriffe: Begriffe;
 }) {
   const supabase = await createClient();
-  const { data: rapporte } = await supabase
-    .from("rapporte")
-    .select("id, datum, jahr, nummer, status, bemerkung")
-    .eq("projekt_id", projektId)
-    .order("datum", { ascending: false });
+  // Seitenweise: PostgREST gibt höchstens 1000 Zeilen heraus, lautlos. Ein
+  // langlaufender Auftrag – etwa ein Rahmenvertrag mit wöchentlichem
+  // Einsatz – überschreitet das nach einigen Jahren, und die ältesten
+  // Rapporte wären dann aus der Liste verschwunden, ohne Hinweis.
+  const { daten: rapporte } = await alleZeilen<Rapport>(
+    (vonZeile, bisZeile) =>
+      supabase
+        .from("rapporte")
+        .select("id, datum, jahr, nummer, status, bemerkung")
+        .eq("projekt_id", projektId)
+        .order("datum", { ascending: false })
+        .order("id", { ascending: false })
+        .range(vonZeile, bisZeile) as unknown as PromiseLike<{
+        data: Rapport[] | null;
+        error: { message: string } | null;
+      }>,
+    { schluessel: (r) => r.id }
+  );
 
   const mehrzahl = begriff(begriffe, "rapport", "mehrzahl");
   const einzahl = begriff(begriffe, "rapport", "einzahl");
-  const zeilen = (rapporte ?? []) as Rapport[];
+  const zeilen = rapporte;
 
   return (
     <div>

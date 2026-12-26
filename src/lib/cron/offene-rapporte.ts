@@ -1,4 +1,5 @@
 import { createAdminClient } from "@/lib/supabase/admin";
+import { alleZeilen } from "@/lib/alle-zeilen";
 import { heuteIso, formatDatumCH } from "@/lib/date-utils";
 import { sendeMail } from "@/lib/email";
 
@@ -31,18 +32,29 @@ export async function erinnereAnOffeneRapporte(appUrl: string) {
   const supabase = createAdminClient();
   const heute = heuteIso();
 
-  const { data, error } = await supabase
-    .from("rapporte")
-    .select(
-      "id, datum, jahr, nummer, mitarbeiter_id, kunden(name, vorname), projekte(bezeichnung)"
-    )
-    .eq("status", "offen")
-    .lt("datum", heute)
-    .order("datum", { ascending: true });
+  // Seitenweise: PostgREST gibt höchstens 1000 Zeilen heraus, lautlos.
+  // Hier ist keine Zeitgrenze nach unten – offene Rapporte sammeln sich
+  // an. Ein Rückstand über 1000 hiesse: Die Erinnerungsmail erwähnt die
+  // ältesten nicht mehr, also genau die, an die zu erinnern wäre.
+  const { daten: zeilen, fehler } = await alleZeilen<Zeile>(
+    (vonZeile, bisZeile) =>
+      supabase
+        .from("rapporte")
+        .select(
+          "id, datum, jahr, nummer, mitarbeiter_id, kunden(name, vorname), projekte(bezeichnung)"
+        )
+        .eq("status", "offen")
+        .lt("datum", heute)
+        .order("datum", { ascending: true })
+        .order("id", { ascending: true })
+        .range(vonZeile, bisZeile) as unknown as PromiseLike<{
+        data: Zeile[] | null;
+        error: { message: string } | null;
+      }>,
+    { schluessel: (z) => z.id }
+  );
 
-  if (error) return { fehler: error.message, versendet: 0, offen: 0 };
-
-  const zeilen = (data ?? []) as unknown as Zeile[];
+  if (fehler) return { fehler, versendet: 0, offen: 0 };
   if (zeilen.length === 0) return { versendet: 0, offen: 0, ohneEmail: [] as string[] };
 
   const ids = [...new Set(zeilen.map((z) => z.mitarbeiter_id).filter(Boolean))];

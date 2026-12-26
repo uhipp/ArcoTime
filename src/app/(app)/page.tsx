@@ -39,6 +39,7 @@ export default async function DashboardPage() {
   const [{ data: eigeneRapporte }, { data: imTeam }, { data: laufenderTimer }] = profile
     ? await Promise.all([
         supabase
+          // abfrage-ok: eine Person, heute
           .from("rapporte")
           .select(
             "id, datum, status, projekte(bezeichnung, zugang, standorte(bezeichnung, ort), kunden(name, vorname))"

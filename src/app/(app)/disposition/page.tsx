@@ -114,6 +114,7 @@ export default async function DispositionPage({
     : "rapport_mitarbeiter(mitarbeiter_id)";
 
   let query = supabase
+    // abfrage-ok: Zeitfenster der Disposition, wenige Tage
     .from("rapporte")
     .select(`*, projekte(id, bezeichnung, kunden(id, name, vorname)), ${einbettung}`)
     .gte("datum", von)

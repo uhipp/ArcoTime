@@ -1,4 +1,5 @@
 import { notFound } from "next/navigation";
+import { alleZeilen } from "@/lib/alle-zeilen";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
 import { getCurrentProfile } from "@/lib/get-profile";
@@ -637,25 +638,38 @@ async function HistorieReiter({
   if (bis) anfragenQuery = anfragenQuery.lte("created_at", `${bis}T23:59:59`);
   if (projektId) anfragenQuery = anfragenQuery.eq("projekt_id", projektId);
 
-  let zeitQuery = supabase
-    .from("v_zeiteintraege")
-    .select("*")
-    // Nur erbrachte Leistung, keine Entwürfe – siehe 0036.
-    .eq("vorlaeufig", false)
-    .eq("kunde_id", kundeId)
-    .order("datum", { ascending: false })
-    .order("start_zeit", { ascending: false });
-  if (von) zeitQuery = zeitQuery.gte("datum", von);
-  if (bis) zeitQuery = zeitQuery.lte("datum", bis);
-  if (projektId) zeitQuery = zeitQuery.eq("projekt_id", projektId);
+  // Seitenweise, weil PostgREST höchstens 1000 Zeilen herausgibt – lautlos.
+  // Hier stehen ohne Zeitfilter ALLE Positionen eines Kunden, über alle
+  // Jahre; und die Summen darunter entstehen aus genau diesen Zeilen. Ein
+  // langjähriger Kunde hätte also zu wenig Stunden und zu wenig Umsatz
+  // angezeigt bekommen.
+  const ladeZeiteintraege = (vonZeile: number, bisZeile: number) => {
+    let q = supabase
+      .from("v_zeiteintraege")
+      .select("*")
+      // Nur erbrachte Leistung, keine Entwürfe – siehe 0036.
+      .eq("vorlaeufig", false)
+      .eq("kunde_id", kundeId);
+    if (von) q = q.gte("datum", von);
+    if (bis) q = q.lte("datum", bis);
+    if (projektId) q = q.eq("projekt_id", projektId);
+    return q
+      .order("datum", { ascending: false })
+      .order("start_zeit", { ascending: false })
+      .order("id", { ascending: false })
+      .range(vonZeile, bisZeile) as unknown as PromiseLike<{
+      data: ZeiteintragMitDetails[] | null;
+      error: { message: string } | null;
+    }>;
+  };
 
-  const [{ data: anfragen }, { data: zeiteintraege }, { data: projekte }] = await Promise.all([
+  const [{ data: anfragen }, zeiteintraege, { data: projekte }] = await Promise.all([
     anfragenQuery,
-    zeitQuery,
+    alleZeilen<ZeiteintragMitDetails>(ladeZeiteintraege, { schluessel: (z) => z.id }),
     supabase.from("projekte").select("id, bezeichnung").eq("kunde_id", kundeId).order("bezeichnung"),
   ]);
 
-  const zeilen = (zeiteintraege as ZeiteintragMitDetails[] | null) ?? [];
+  const zeilen = zeiteintraege.daten;
   const summeStunden = zeilen.reduce((s, z) => s + Number(z.menge_stunden), 0);
 
   return (

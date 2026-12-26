@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { alleZeilen } from "@/lib/alle-zeilen";
 import { createClient } from "@/lib/supabase/server";
 import { getCurrentProfile } from "@/lib/get-profile";
 import { heuteIso, label, monatsRaster, tagAus, uhrzeitAus, verschieben, zeitraumFuer } from "@/lib/date-utils";
@@ -73,20 +74,31 @@ export default async function KalenderPage({
   // Bewusst die ABFRAGE abschalten und nicht erst die Anzeige filtern:
   // Wer nur die Planung sehen will, soll dafür auch keine Zeiteinträge
   // laden.
-  let query = supabase
-    .from("v_zeiteintraege")
-    .select("*")
-    // Positionen offener Rapporte erscheinen als Planungsbalken, nicht
-    // zusätzlich als erfasste Zeit – sonst steht ein Einsatz zweimal im
-    // selben Tag (siehe 0036).
-    .eq("vorlaeufig", false)
-    .gte("datum", rasterVon)
-    .lte("datum", rasterBis);
+  // Seitenweise, weil PostgREST höchstens 1000 Zeilen herausgibt – lautlos.
+  // Das Monatsraster deckt sechs Wochen ab; zehn Mitarbeitende mit vier
+  // Positionen am Tag kommen dort auf rund 1700 Zeilen. Die fehlenden
+  // wären im Kalender schlicht nicht da, ohne jeden Hinweis.
+  const ladeZeiteintraege = (vonZeile: number, bisZeile: number) => {
+    let query = supabase
+      .from("v_zeiteintraege")
+      .select("*")
+      // Positionen offener Rapporte erscheinen als Planungsbalken, nicht
+      // zusätzlich als erfasste Zeit – sonst steht ein Einsatz zweimal im
+      // selben Tag (siehe 0036).
+      .eq("vorlaeufig", false)
+      .gte("datum", rasterVon)
+      .lte("datum", rasterBis);
 
-  if (params.kunde_id) query = query.eq("kunde_id", params.kunde_id);
-  if (params.projekt_id) query = query.eq("projekt_id", params.projekt_id);
-  if (params.klasse_id) query = query.eq("klasse_id", params.klasse_id);
-  if (params.mitarbeiter_id) query = query.eq("mitarbeiter_id", params.mitarbeiter_id);
+    if (params.kunde_id) query = query.eq("kunde_id", params.kunde_id);
+    if (params.projekt_id) query = query.eq("projekt_id", params.projekt_id);
+    if (params.klasse_id) query = query.eq("klasse_id", params.klasse_id);
+    if (params.mitarbeiter_id) query = query.eq("mitarbeiter_id", params.mitarbeiter_id);
+
+    return query.order("id", { ascending: true }).range(vonZeile, bisZeile) as unknown as PromiseLike<{
+      data: ZeiteintragMitDetails[] | null;
+      error: { message: string } | null;
+    }>;
+  };
 
   // Anfragen erscheinen anhand ihres Wiedervorlage-Datums im Kalender – die
   // Klasse-Filterung betrifft nur Zeiteinträge (Anfragen haben keine
@@ -135,6 +147,7 @@ export default async function KalenderPage({
   const planQuery = params.klasse_id || zeigen === "erfasst"
     ? null
     : supabase
+        // abfrage-ok: offene Rapporte im Kalenderraster, höchstens sechs Wochen
         .from("rapporte")
         .select(
           `id, datum, projekt_id, mitarbeiter_id, geplant_von, geplant_bis, projekte(bezeichnung, kunden(name, vorname, ort)), ${
@@ -150,14 +163,18 @@ export default async function KalenderPage({
 
   // Alle Queries unabhängig voneinander gleichzeitig statt nacheinander
   // abschicken (die Haupt-Queries hängen nicht von den Filter-Listen ab).
-  const zeitQuery = zeigen === "geplant" ? null : query;
+  // Wer nur die Planung sehen will, lädt gar keine Zeiteinträge.
+  const zeitErgebnis =
+    zeigen === "geplant"
+      ? Promise.resolve({ daten: [] as ZeiteintragMitDetails[], fehler: null })
+      : alleZeilen<ZeiteintragMitDetails>(ladeZeiteintraege, { schluessel: (z) => z.id });
 
   const [
     { data: kunden },
     { data: projekte },
     { data: klassen },
     { data: alleMitarbeitende },
-    { data },
+    zeitDaten,
     anfrageErgebnis,
     planErgebnis,
   ] = await Promise.all([
@@ -168,11 +185,11 @@ export default async function KalenderPage({
     // gemeinsamen Anfragen-Board Kolleg:innen-Zuweisungen), nicht nur für
     // den Mitarbeitende-Filter, der weiterhin admin-exklusiv bleibt.
     supabase.from("profiles").select("id, name, farbe").order("name"),
-    zeitQuery ?? Promise.resolve({ data: [] as never[] }),
+    zeitErgebnis,
     anfrageQuery ?? Promise.resolve({ data: [] as never[] }),
     planQuery ?? Promise.resolve({ data: [] as never[] }),
   ]);
-  const zeilen = (data as ZeiteintragMitDetails[] | null) ?? [];
+  const zeilen = zeitDaten.daten;
   const anfragenRoh = (anfrageErgebnis.data as
     | {
         id: string;

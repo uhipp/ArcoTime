@@ -1,4 +1,5 @@
 import type { createClient } from "@/lib/supabase/server";
+import { alleZeilen } from "@/lib/alle-zeilen";
 
 type Client = Awaited<ReturnType<typeof createClient>>;
 
@@ -71,15 +72,44 @@ async function kandidaten(supabase: Client): Promise<Kandidat[]> {
   }[];
   if (ohneWert.length === 0) return [];
 
-  const { data: positionen } = await supabase
-    .from("v_zeiteintraege")
-    .select("projekt_id, menge, datum")
-    .in("artikel_id", ids)
-    .not("menge", "is", null)
-    .order("datum", { ascending: false });
+  // Zwei Änderungen gegenüber vorher, beide aus demselben Grund:
+  //
+  // Erstens wird auf die Aufträge eingeschränkt, um die es überhaupt geht
+  // – gesucht ist ein Vorschlag für Aufträge OHNE Anreise, alle anderen
+  // Positionen sind hier nichts wert. Das war vorher nicht so und hat die
+  // Abfrage unnötig gross gemacht.
+  //
+  // Zweitens seitenweise: PostgREST gibt höchstens 1000 Zeilen heraus,
+  // lautlos. Vorher bekamen Aufträge, deren jüngste Anreise-Position
+  // jenseits der ersten 1000 Zeilen lag, gar keinen Vorschlag – die
+  // Datenpflege meldete dann einfach weniger, als sie hätte können.
+  const { daten: positionen } = await alleZeilen<{
+    id: string;
+    projekt_id: string;
+    menge: number | null;
+    datum: string;
+  }>(
+    (vonZeile, bisZeile) =>
+      supabase
+        .from("v_zeiteintraege")
+        .select("id, projekt_id, menge, datum")
+        .in("artikel_id", ids)
+        .in(
+          "projekt_id",
+          ohneWert.map((pr) => pr.id)
+        )
+        .not("menge", "is", null)
+        .order("datum", { ascending: false })
+        .order("id", { ascending: false })
+        .range(vonZeile, bisZeile) as unknown as PromiseLike<{
+        data: { id: string; projekt_id: string; menge: number | null; datum: string }[] | null;
+        error: { message: string } | null;
+      }>,
+    { schluessel: (z) => z.id }
+  );
 
   const gefunden = new Map<string, number>();
-  for (const p of positionen ?? []) {
+  for (const p of positionen) {
     // Die Abfrage kommt absteigend nach Datum – der erste Treffer je
     // Auftrag ist damit der jüngste.
     if (!gefunden.has(p.projekt_id) && Number(p.menge) > 0) {

@@ -12,6 +12,7 @@ export async function GET(request: NextRequest) {
 
   if (plz) {
     const { data, error } = await supabase
+      // abfrage-ok: Exaktsuche auf eine PLZ, wenige Ortschaften
       .from("plz_verzeichnis")
       .select("plz, ort, kanton, hauptort")
       .eq("plz", plz.trim())

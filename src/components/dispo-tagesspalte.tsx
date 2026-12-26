@@ -37,6 +37,7 @@ export async function DispoTagesspalte({
 
   const [{ data: rapporteRoh }, { data: mitarbeitende }] = await Promise.all([
     supabase
+      // abfrage-ok: ein Tag
       .from("rapporte")
       .select("*, projekte(id, bezeichnung, kunden(id, name, vorname))")
       .eq("datum", tag)
@@ -48,13 +49,13 @@ export async function DispoTagesspalte({
   const rapporte = ((rapporteRoh as Rapport[] | null) ?? []).map(mitKunde);
   const namen = new Map((mitarbeitende ?? []).map((m) => [m.id, m.name]));
 
-  // Wer eingeplant ist, steht seit 0045 in rapport_beteiligte. Die Spalte
+  // Wer eingeplant ist, steht seit 0045 in rapport_mitarbeiter. Die Spalte
   // las weiterhin rapporte.geplant_fuer – die wird nicht mehr
   // geschrieben, und deshalb stand hier bei jedem neueren Einsatz
   // "nicht zugewiesen", obwohl das Team am Rapport erfasst war.
   const { data: beteiligteRoh } = rapporte.length
     ? await supabase
-        .from("rapport_beteiligte")
+        .from("rapport_mitarbeiter")
         .select("rapport_id, mitarbeiter_id")
         .in("rapport_id", rapporte.map((r) => r.id))
     : { data: [] };

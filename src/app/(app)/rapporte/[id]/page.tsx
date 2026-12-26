@@ -134,6 +134,7 @@ export default async function RapportDetailPage({
       .eq("id", id)
       .single(),
     supabase
+      // abfrage-ok: Positionen EINES Rapports
       .from("v_zeiteintraege")
       .select("*")
       .eq("rapport_id", id)
@@ -151,7 +152,7 @@ export default async function RapportDetailPage({
     // danach gesucht. Bewusst keine zweite Spalte am Rapport – siehe 0034.
     supabase.from("anfragen").select("id, titel").eq("rapport_id", id).maybeSingle(),
     supabase
-      .from("rapport_beteiligte")
+      .from("rapport_mitarbeiter")
       .select("mitarbeiter_id, profiles(id, name)")
       .eq("rapport_id", id),
     supabase.from("gruppen").select("id, bezeichnung").eq("aktiv", true).order("sortierung"),

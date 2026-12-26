@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { alleZeilen } from "@/lib/alle-zeilen";
 import { renderToBuffer } from "@react-pdf/renderer";
 import { createClient } from "@/lib/supabase/server";
 import { getCurrentProfile, getCurrentOrganisation } from "@/lib/get-profile";
@@ -34,7 +35,7 @@ export async function GET(request: Request) {
   const monatVon = `${jahr}-${String(monat).padStart(2, "0")}-01`;
   const monatBis = `${jahr}-${String(monat).padStart(2, "0")}-${letzterTag}`;
 
-  const [{ data: personen }, { data: abschluesse }, { data: offene }] = await Promise.all([
+  const [{ data: personen }, { data: abschluesse }, offene] = await Promise.all([
     supabase
       .from("profiles")
       .select("id, name, vorname")
@@ -45,17 +46,29 @@ export async function GET(request: Request) {
       .select("mitarbeiter_id, soll_stunden, ist_stunden, saldo_ende, ferien_rest_tage")
       .eq("jahr", jahr)
       .eq("monat", monat),
-    supabase
-      .from("rapporte")
-      .select("mitarbeiter_id")
-      .eq("status", "offen")
-      .gte("datum", monatVon)
-      .lte("datum", monatBis),
+    // Seitenweise, wie auf der Abschlussseite: Zu wenige offene Rapporte
+    // zu melden ist die gefährliche Richtung – das PDF ist die Grundlage
+    // für die Unterschrift.
+    alleZeilen<{ id: string; mitarbeiter_id: string }>(
+      (vonZeile, bisZeile) =>
+        supabase
+          .from("rapporte")
+          .select("id, mitarbeiter_id")
+          .eq("status", "offen")
+          .gte("datum", monatVon)
+          .lte("datum", monatBis)
+          .order("id", { ascending: true })
+          .range(vonZeile, bisZeile) as unknown as PromiseLike<{
+          data: { id: string; mitarbeiter_id: string }[] | null;
+          error: { message: string } | null;
+        }>,
+      { schluessel: (r) => r.id }
+    ),
   ]);
 
   const abschlussVon = new Map((abschluesse ?? []).map((a) => [a.mitarbeiter_id, a]));
   const offeneJePerson = new Map<string, number>();
-  for (const r of offene ?? []) {
+  for (const r of offene.daten) {
     offeneJePerson.set(r.mitarbeiter_id, (offeneJePerson.get(r.mitarbeiter_id) ?? 0) + 1);
   }
 

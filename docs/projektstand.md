@@ -301,7 +301,61 @@ gerade, weil dort der Zeitstempel noch steht.
 
 ---
 
-## 7. Wie wir arbeiten
+## 7. Was am 26.12.2026 entstanden ist: die 1000-Zeilen-Grenze
+
+Eine Lastmessung sollte beantworten, ob ArcoTime bei wachsendem Datenbestand
+langsam wird. Die Antwort war: **Tempo ist das kleinere Problem.** Gefunden
+wurde ein Rechenfehler.
+
+**PostgREST gibt höchstens 1000 Zeilen heraus** – lautlos und nicht pro
+Abfrage aufhebbar. Gemessen: `limit(5000)` und `range(0, 4999)` liefern bei
+20'880 vorhandenen Zeilen beide exakt 1000, ohne Fehler. Wer diese Zeilen
+danach in JavaScript summiert, bekommt eine zu kleine Zahl, der man nichts
+ansieht.
+
+Was das konkret kostete, an echten Daten gemessen:
+
+| Stelle | Fehler |
+|---|---|
+| Export zum Treuhänder | Excel-Datei brach bei 1000 Zeilen ab |
+| Zeitkonto einer Person | **38.5 Stunden** zu wenig im Saldo, knapp eine Arbeitswoche |
+| Auswertungen | **43 Prozent** des Umsatzes fehlten |
+| Kundenmaske | zu wenig Stunden und Umsatz |
+| Datenpflege | Vorschläge fehlten ohne Hinweis |
+
+**Die Behebung hat zwei Formen**, je nach Zweck. Wo summiert wird und der
+Zeitraum gross sein kann, rechnet jetzt die Datenbank (`zeitkonto_ist_je_tag`,
+`zeitkonto_buchungen_je_monat`, Migration 0086) – das ist richtig UND
+schneller: 93 ms statt 410 ms. Wo die einzelnen Zeilen gebraucht werden oder
+der Zeitraum ohnehin klein ist, blättert `src/lib/alle-zeilen.ts` durch.
+
+Beim Blättern lauert eine eigene Falle: **Die Sortierung muss eindeutig
+sein.** Nur nach `datum` sortiert darf PostgreSQL die Reihenfolge zwischen
+zwei Seiten ändern, und dann erscheint eine Zeile doppelt, während eine
+andere fehlt. Alle Aufrufe sortieren deshalb zusätzlich nach `id`, und der
+Helfer bricht bei Doppelten ab, statt eine still falsche Menge
+zurückzugeben.
+
+**`scripts/abfragen-pruefen.mjs` hält es dicht.** Er verbindet zwei Fragen:
+Welche Lesezugriffe sind unbegrenzt – und wie viele Zeilen stehen in diesen
+Tabellen wirklich? Die Bewertung kommt also aus der Datenbank und nicht aus
+einer gepflegten Liste „das wächst, das nicht". Stellen, die durch ihren
+Filter begrenzt sind, werden mit `// abfrage-ok: <Grund>` ausdrücklich
+freigegeben.
+
+**Der Prüfer hat sofort etwas gefunden, das niemand gesucht hatte:**
+Migration 0079 hatte `rapport_beteiligte` in `rapport_mitarbeiter`
+umbenannt, der Code zog an **13 Stellen** nicht mit. Gemerkt hat es vier
+Monate lang niemand, weil eine fehlgeschlagene Abfrage in einem
+`Promise.all` `{ data: null }` liefert statt zu werfen – die Team-Anzeige am
+Rapport war einfach leer. Deshalb prüft das Skript jede im Code benutzte
+Tabelle auch gegen die Datenbank. Das ist die Ergänzung zu 0082: Dort wurde
+gelernt, beim Umbenennen `pg_proc` zu prüfen – aber niemand prüfte den
+Anwendungscode.
+
+---
+
+## 8. Wie wir arbeiten
 
 - **Deutsch überall** – Variablen, Funktionen, Routen, Spalten, Commit-Texte.
 - **Kommentare erklären das Warum**, gern mit dem Vorfall, der zur Entscheidung
@@ -354,6 +408,8 @@ node --env-file=.env.local scripts/dokumente-pruefen.mjs          # Dateien vs. 
 node --env-file=.env.local scripts/standorte-pruefen.mjs          # Ortsebene (0076/0077)
 node scripts/formulare-pruefen.mjs                                # verschachtelte <form>
 node scripts/zeitzone-pruefen.mjs                                 # Serverzeit statt Schweizer Zeit
+node --env-file=.env.local scripts/abfragen-pruefen.mjs           # Abfragen über 1000 Zeilen, fehlende Tabellen
+node --env-file=.env.local scripts/lastprobe.mjs --anlegen        # Mandant mit echter Datenmenge
 node scripts/datenmodell-diagramm.mjs ziel.pdf                    # A3-Datenmodell
 python3 scripts/testprotokoll.py ziel.xlsx                        # Testprotokoll
 bash scripts/dokumente-erzeugen.sh "$ONEDRIVE/ArcoSoftware"       # Doku und Flyer
@@ -362,7 +418,7 @@ find .next -name "* [0-9].*" -delete                              # OneDrive-Kop
 
 ---
 
-## 8. Was offen ist
+## 9. Was offen ist
 
 **Zurückgestellt am 21.08.2026: Phase 13 (Angebote, Lieferscheine, Lager).**
 Die Ideensammlung (`phase13-angebote-ideen.md`) und die Comatic-Analyse

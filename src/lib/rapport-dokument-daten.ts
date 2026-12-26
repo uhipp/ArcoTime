@@ -97,6 +97,7 @@ export async function ladeRapportDokument(id: string): Promise<RapportDokument |
       .eq("id", id)
       .single(),
     supabase
+      // abfrage-ok: Positionen EINES Rapports
       .from("v_zeiteintraege")
       .select("*")
       .eq("rapport_id", id)

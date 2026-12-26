@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { alleZeilen } from "@/lib/alle-zeilen";
 import { createClient } from "@/lib/supabase/server";
 import { formatDatumCH, uhrzeitAus } from "@/lib/date-utils";
 import { rapportNummer, type Rapport, type RapportStatus } from "@/lib/types";
@@ -147,21 +148,37 @@ export default async function RapportePage({
   const begriffe = await getBegriffe();
   const profile = await getCurrentProfile();
 
-  let query = supabase
-    .from("rapporte")
-    .select(
-      "*, projekte(id, bezeichnung, kunden(id, name, vorname, email)), profiles!rapporte_mitarbeiter_id_fkey(id, name)"
-    )
-    .order("datum", { ascending: false })
-    .order("created_at", { ascending: false });
-
-  if (status) query = query.eq("status", status);
+  // Seitenweise: PostgREST gibt höchstens 1000 Zeilen heraus, lautlos. Ein
+  // Betrieb mit fünf Rapporten am Tag erreicht das im zweiten Jahr – und
+  // die älteren wären danach aus der Liste verschwunden, ohne Hinweis und
+  // ohne dass eine Suche sie wiederfindet.
+  //
+  // Dass eine Liste mit mehreren tausend Zeilen auch als Bedienung
+  // fragwürdig ist, bleibt wahr; das ist aber eine Frage der Maske und
+  // nicht der Richtigkeit. Erst richtig, dann schön.
+  const ladeRapporte = (vonZeile: number, bisZeile: number) => {
+    let query = supabase
+      .from("rapporte")
+      .select(
+        "*, projekte(id, bezeichnung, kunden(id, name, vorname, email)), profiles!rapporte_mitarbeiter_id_fkey(id, name)"
+      );
+    if (status) query = query.eq("status", status);
+    return query
+      .order("datum", { ascending: false })
+      .order("created_at", { ascending: false })
+      .order("id", { ascending: false })
+      .range(vonZeile, bisZeile) as unknown as PromiseLike<{
+      data: Rapport[] | null;
+      error: { message: string } | null;
+    }>;
+  };
 
   // Welcher Rapport hat einen laufenden Timer? Das rote Zeichen in der
   // Navigation sagt, DASS einer läuft – wer ihn stoppen will, muss aber
   // wissen, welcher. In der Liste zu suchen hiesse, jeden Rapport zu
   // öffnen.
   const { data: laufende } = await supabase
+    // abfrage-ok: nur laufende Timer, höchstens einer je Person
     .from("zeiteintraege")
     .select("id, rapport_id, timer_gestartet_um, mitarbeiter_id, artikel_id")
     .not("timer_gestartet_um", "is", null)
@@ -174,12 +191,12 @@ export default async function RapportePage({
 
   const SPALTEN = spalten(timerJeRapport, begriffe);
 
-  const { data } = await query;
+  const { daten } = await alleZeilen<Rapport>(ladeRapporte, { schluessel: (r) => r.id });
   // Ohne Sortierwunsch bleibt die Reihenfolge der Abfrage: neueste zuerst.
   // Der Kunde kommt seit 0071 über das Projekt – mitKunde() legt ihn für
   // die Anzeige eine Ebene höher.
   const rapporte = sortiere(
-    ((data as Rapport[] | null) ?? []).map(mitKunde),
+    daten.map(mitKunde),
     SPALTEN,
     sort,
     richtung

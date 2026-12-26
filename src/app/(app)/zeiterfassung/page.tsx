@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { alleZeilen } from "@/lib/alle-zeilen";
 import { createClient } from "@/lib/supabase/server";
 import { getCurrentUser } from "@/lib/get-profile";
 import { ZeiterfassungForm } from "@/components/zeiterfassung-form";
@@ -144,7 +145,7 @@ export default async function ZeiterfassungPage({
     { data: kunden },
     { data: rabattsaetze },
     { data: klassenRabatte },
-    { data: eintraege, error: listError },
+    eintraege,
   ] = await Promise.all([
     supabase
       .from("projekte")
@@ -164,23 +165,37 @@ export default async function ZeiterfassungPage({
       .order("name"),
     supabase.from("rabattsaetze").select("id, prozent, bezeichnung, aktiv").order("sortierung"),
     supabase.from("kundenrabatte").select("kunde_id, klasse_id, rabatt_prozent"),
-    supabase
-      .from("v_zeiteintraege")
-      .select("*")
-      // Positionen offener Rapporte gehören hier nicht hin: Sie sind
-      // Auftragsinhalt, oft mit einem Datum in der Zukunft, und werden im
-      // Rapport bearbeitet. Erst mit dem Abschluss werden sie zu erfasster
-      // Zeit – siehe 0036.
-      .eq("vorlaeufig", false)
-      .eq("mitarbeiter_id", aktuellerUserId)
-      .gte("datum", vonDatum)
-      .lte("datum", bisDatum)
-      .order("datum", { ascending: false })
-      .order("start_zeit", { ascending: false }),
+    // Seitenweise: Der Zeitraum ist voreingestellt eine Woche, aber frei
+    // wählbar. Ein Jahr ergibt bei vier Positionen am Tag rund 1040
+    // Zeilen – knapp über der Grenze von PostgREST, und die fehlenden
+    // wären einfach nicht da.
+    alleZeilen<ZeiteintragMitDetails>(
+      (vonZeile, bisZeile) =>
+        supabase
+          .from("v_zeiteintraege")
+          .select("*")
+          // Positionen offener Rapporte gehören hier nicht hin: Sie sind
+          // Auftragsinhalt, oft mit einem Datum in der Zukunft, und werden im
+          // Rapport bearbeitet. Erst mit dem Abschluss werden sie zu erfasster
+          // Zeit – siehe 0036.
+          .eq("vorlaeufig", false)
+          .eq("mitarbeiter_id", aktuellerUserId)
+          .gte("datum", vonDatum)
+          .lte("datum", bisDatum)
+          .order("datum", { ascending: false })
+          .order("start_zeit", { ascending: false })
+          .order("id", { ascending: false })
+          .range(vonZeile, bisZeile) as unknown as PromiseLike<{
+          data: ZeiteintragMitDetails[] | null;
+          error: { message: string } | null;
+        }>,
+      { schluessel: (z) => z.id }
+    ),
   ]);
 
+  const listError = eintraege.fehler;
   const zeilen = sortiere(
-    (eintraege as ZeiteintragMitDetails[] | null) ?? [],
+    eintraege.daten,
     SPALTEN,
     sort,
     richtung
@@ -243,7 +258,7 @@ export default async function ZeiterfassungPage({
 
       {listError && (
         <div className="rounded bg-red-50 text-red-700 text-sm px-3 py-2 mb-4">
-          {listError.message}
+          {listError}
         </div>
       )}
 

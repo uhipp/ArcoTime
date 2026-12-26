@@ -52,6 +52,7 @@ export async function ladeTagesbelegung({
       .limit(1)
       .maybeSingle(),
     supabase
+      // abfrage-ok: eine Person, ein Tag
       .from("v_zeiteintraege")
       .select("id, start_zeit, end_zeit, dauer_minuten, artikel_bezeichnung, kunde_name")
       .eq("mitarbeiter_id", mitarbeiterId)

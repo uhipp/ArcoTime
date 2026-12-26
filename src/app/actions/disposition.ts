@@ -64,7 +64,7 @@ export async function verschiebeEinsatz(
   // dazukommen: Wird der Balken in eine andere Spalte gezogen, tritt diese
   // Person an die Stelle der bisherigen aus derselben Spalte.
   const { data: beteiligteRoh } = await supabase
-    .from("rapport_beteiligte")
+    .from("rapport_mitarbeiter")
     .select("mitarbeiter_id")
     .eq("rapport_id", rapportId);
 
@@ -137,7 +137,7 @@ export async function verschiebeEinsatz(
   // hängen. Ein Nebeneffekt des Ziehens wäre dafür der falsche Ort.
   if (ziel.mitarbeiterId && !beteiligte.includes(ziel.mitarbeiterId)) {
     await supabase
-      .from("rapport_beteiligte")
+      .from("rapport_mitarbeiter")
       .upsert(
         { rapport_id: rapportId, mitarbeiter_id: ziel.mitarbeiterId },
         { onConflict: "rapport_id,mitarbeiter_id" }
