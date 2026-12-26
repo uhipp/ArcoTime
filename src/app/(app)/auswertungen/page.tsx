@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { alleZeilen } from "@/lib/alle-zeilen";
 import { createClient } from "@/lib/supabase/server";
 import { getCurrentProfile } from "@/lib/get-profile";
 import {
@@ -55,20 +56,45 @@ export default async function AuswertungenPage({
   const isAdmin = darf(profile, "auswertungen.alle");
   const supabase = await createClient();
 
-  let query = supabase
-    .from("v_zeiteintraege")
-    .select("*")
-    // Entwürfe zählen nicht – siehe 0036.
-    .eq("vorlaeufig", false)
-    .gte("datum", von)
-    .lte("datum", bis)
-    .order("datum", { ascending: true })
-    .order("start_zeit", { ascending: true });
+  // Seitenweise, weil PostgREST höchstens 1000 Zeilen herausgibt – lautlos.
+  // Die Summen unten entstehen aus genau diesen Zeilen; eine stille Kürzung
+  // hiesse zu wenig Stunden und zu wenig Umsatz in einer Auswertung, der
+  // man das nicht ansieht.
+  //
+  // Wie gross das werden kann: Die Seite kennt nur Tag, Woche und Monat.
+  // Zehn Mitarbeitende mit vier Positionen am Tag kommen im Monat auf rund
+  // 880 Zeilen, bleiben also knapp darunter; ab etwa zwölf Mitarbeitenden
+  // wurde der Monat abgeschnitten. Mehr als zwei, drei Seiten sind es
+  // deshalb nie – Blättern genügt hier, und die ganze Rechnung (Mengen je
+  // Klasse, gemischte Einheiten) bleibt an einer Stelle statt zur Hälfte
+  // in SQL.
+  //
+  // Die Sortierung braucht id als eindeutiges letztes Feld: datum und
+  // start_zeit sind beide mehrdeutig, und beim Blättern erschiene sonst
+  // eine Zeile doppelt, während eine andere fehlt (siehe alleZeilen()).
+  const ladeSeite = (vonZeile: number, bisZeile: number) => {
+    let query = supabase
+      .from("v_zeiteintraege")
+      .select("*")
+      // Entwürfe zählen nicht – siehe 0036.
+      .eq("vorlaeufig", false)
+      .gte("datum", von)
+      .lte("datum", bis);
 
-  if (params.kunde_id) query = query.eq("kunde_id", params.kunde_id);
-  if (params.projekt_id) query = query.eq("projekt_id", params.projekt_id);
-  if (params.klasse_id) query = query.eq("klasse_id", params.klasse_id);
-  if (params.mitarbeiter_id) query = query.eq("mitarbeiter_id", params.mitarbeiter_id);
+    if (params.kunde_id) query = query.eq("kunde_id", params.kunde_id);
+    if (params.projekt_id) query = query.eq("projekt_id", params.projekt_id);
+    if (params.klasse_id) query = query.eq("klasse_id", params.klasse_id);
+    if (params.mitarbeiter_id) query = query.eq("mitarbeiter_id", params.mitarbeiter_id);
+
+    return query
+      .order("datum", { ascending: true })
+      .order("start_zeit", { ascending: true })
+      .order("id", { ascending: true })
+      .range(vonZeile, bisZeile) as unknown as PromiseLike<{
+      data: ZeiteintragMitDetails[] | null;
+      error: { message: string } | null;
+    }>;
+  };
 
   // Alle Queries unabhängig voneinander gleichzeitig statt nacheinander
   // abschicken (die Haupt-Query hängt nicht von den Filter-Listen ab).
@@ -79,7 +105,7 @@ export default async function AuswertungenPage({
     { data: projekte },
     { data: klassen },
     { data: mitarbeitende },
-    { data, error },
+    eintraege,
   ] = await Promise.all([
     getBegriffe(),
     standorteAktiv(),
@@ -95,9 +121,10 @@ export default async function AuswertungenPage({
     isAdmin
       ? supabase.from("profiles").select("id, name").order("name")
       : Promise.resolve({ data: null }),
-    query,
+    alleZeilen<ZeiteintragMitDetails>(ladeSeite, { schluessel: (z) => z.id }),
   ]);
-  const zeilen = (data as ZeiteintragMitDetails[] | null) ?? [];
+  const zeilen = eintraege.daten;
+  const error = eintraege.fehler;
 
   // Mengenartikel (km, Spesen, Material) haben menge_stunden = null und
   // dürfen nicht als Arbeitszeit gezählt werden – sie fliessen nur in den
@@ -368,7 +395,7 @@ export default async function AuswertungenPage({
 
       {error && (
         <div className="rounded bg-red-50 text-red-700 text-sm px-3 py-2 mb-4">
-          {error.message}
+          {error}
         </div>
       )}
 
