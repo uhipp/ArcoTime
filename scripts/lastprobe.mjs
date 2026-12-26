@@ -400,6 +400,69 @@ async function messen() {
 
 // ---------------------------------------------------------------------------
 
+/**
+ * Prüft das seitenweise Laden gegen die Wirklichkeit.
+ *
+ * Zwei Fragen, und die zweite ist die unangenehme:
+ *   1) Holt das Blättern wirklich ALLE Zeilen?
+ *   2) Ist die Sortierfalle echt – liefert eine nicht eindeutige
+ *      Sortierung tatsächlich Doppelte?
+ *
+ * Die Logik hier spiegelt src/lib/alle-zeilen.ts. Sie wird gegen die
+ * exakte Zeilenzahl geprüft, nicht gegen eine Erwartung.
+ */
+async function pruefen() {
+  const org = await organisationSuchen();
+  if (!org) {
+    console.error(`Mandant "${MANDANT}" fehlt. Zuerst --anlegen.`);
+    process.exit(1);
+  }
+
+  const { count: soll } = await db
+    .from("zeiteintraege")
+    .select("*", { count: "exact", head: true })
+    .eq("organisation_id", org.id);
+  console.log(`In der Tabelle: ${soll} Zeiteinträge\n`);
+
+  const blaettern = async (sortierung) => {
+    const alle = [];
+    const gesehen = new Set();
+    let doppelte = 0;
+    for (let von = 0; ; von += 1000) {
+      let q = db.from("zeiteintraege").select("id").eq("organisation_id", org.id);
+      for (const feld of sortierung) q = q.order(feld, { ascending: true });
+      const { data, error } = await q.range(von, von + 999);
+      if (error) return { fehler: error.message };
+      if (!data.length) break;
+      for (const z of data) {
+        if (gesehen.has(z.id)) doppelte++;
+        gesehen.add(z.id);
+      }
+      alle.push(...data);
+      if (data.length < 1000) break;
+      if (alle.length > 200000) break;
+    }
+    return { geholt: alle.length, verschieden: gesehen.size, doppelte };
+  };
+
+  const eindeutig = await blaettern(["datum", "id"]);
+  console.log("Sortierung datum + id (eindeutig)");
+  console.log(`  geholt: ${eindeutig.geholt}  verschieden: ${eindeutig.verschieden}  doppelt: ${eindeutig.doppelte}`);
+  console.log(`  ${eindeutig.verschieden === soll ? "VOLLSTÄNDIG" : "UNVOLLSTÄNDIG – " + (soll - eindeutig.verschieden) + " fehlen"}\n`);
+
+  const unsicher = await blaettern(["datum"]);
+  console.log("Sortierung nur datum (nicht eindeutig)");
+  console.log(`  geholt: ${unsicher.geholt}  verschieden: ${unsicher.verschieden}  doppelt: ${unsicher.doppelte}`);
+  if (unsicher.verschieden === soll && unsicher.doppelte === 0) {
+    console.log("  Diesmal gutgegangen – das ist Glück, keine Zusicherung.");
+    console.log("  PostgreSQL darf die Reihenfolge bei gleichem Datum jederzeit ändern.");
+  } else {
+    console.log(`  FALLE BESTÄTIGT: ${unsicher.doppelte} Zeilen doppelt, ${soll - unsicher.verschieden} fehlen.`);
+  }
+}
+
+// ---------------------------------------------------------------------------
+
 async function loeschen() {
   const org = await organisationSuchen();
   if (!org) {
@@ -424,8 +487,9 @@ async function loeschen() {
 
 if (hat("anlegen")) await anlegen();
 else if (hat("messen")) await messen();
+else if (hat("pruefen")) await pruefen();
 else if (hat("loeschen")) await loeschen();
 else {
-  console.log("Aufruf: --anlegen [--mitarbeiter 10] [--jahre 2] | --messen [--laeufe 7] | --loeschen");
+  console.log("Aufruf: --anlegen [--mitarbeiter 10] [--jahre 2] | --messen [--laeufe 7] | --pruefen | --loeschen");
   process.exit(1);
 }

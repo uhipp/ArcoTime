@@ -7,6 +7,7 @@ import type { ZeiteintragMitDetails, BelegExport } from "@/lib/types";
 import { DatumFeld } from "@/components/datum-feld";
 import { darf } from "@/lib/berechtigungen";
 import { formatBytes, summeBytes } from "@/lib/dokumente-archiv";
+import { alleZeilen } from "@/lib/alle-zeilen";
 
 export default async function ExportPage({
   searchParams,
@@ -28,18 +29,29 @@ export default async function ExportPage({
 
   const supabase = await createClient();
 
-  const { data: offeneRaw, error } = await supabase
-    .from("v_zeiteintraege")
-    .select("*")
-    // Ein vorbereiteter Rapport ist noch nicht verrechenbar – siehe 0036.
-    .eq("vorlaeufig", false)
-    .is("beleg_id", null)
-    .is("timer_gestartet_um", null)
-    .gte("datum", von)
-    .lte("datum", bis)
-    .order("datum", { ascending: true });
-
-  const offene = (offeneRaw as ZeiteintragMitDetails[] | null) ?? [];
+  // Seitenweise: PostgREST gibt höchstens 1000 Zeilen heraus, lautlos.
+  // Diese Liste bestimmt, WAS verrechnet wird – eine stille Kürzung hiesse,
+  // dass Arbeit unverrechnet liegen bleibt und die angezeigten Summen zu
+  // klein sind. Zur Sortierung nach id siehe alleZeilen().
+  const { daten: offene, fehler: ladeFehler } = await alleZeilen<ZeiteintragMitDetails>(
+    (vonZeile, bisZeile) =>
+      supabase
+        .from("v_zeiteintraege")
+        .select("*")
+        // Ein vorbereiteter Rapport ist noch nicht verrechenbar – siehe 0036.
+        .eq("vorlaeufig", false)
+        .is("beleg_id", null)
+        .is("timer_gestartet_um", null)
+        .gte("datum", von)
+        .lte("datum", bis)
+        .order("datum", { ascending: true })
+        .order("id", { ascending: true })
+        .range(vonZeile, bisZeile) as unknown as PromiseLike<{
+        data: ZeiteintragMitDetails[] | null;
+        error: { message: string } | null;
+      }>,
+    { schluessel: (z) => z.id }
+  );
 
   const gruppen = new Map<
     string,
@@ -102,15 +114,29 @@ export default async function ExportPage({
   // Die Abfrage läuft über den regulären, RLS-geprüften Client – Admins
   // sehen damit auch die Personal-Dokumente, und genau die gehören mit ins
   // Archiv.
-  const { data: dokumentGroessen } = await supabase
-    .from("dokumente")
-    .select("groesse_bytes")
-    .neq("speicherpfad", "pending");
-
-  const anzahlDokumente = dokumentGroessen?.length ?? 0;
-  const bytesDokumente = summeBytes(
-    (dokumentGroessen ?? []) as { groesse_bytes: number | null }[]
+  // Seitenweise, aus demselben Grund wie oben: Bei mehr als 1000 Dateien
+  // waren Anzahl und Gesamtgrösse zu klein – und gerade bei der Warnung
+  // "so gross wird das Archiv" wäre eine zu kleine Zahl das Gegenteil von
+  // hilfreich.
+  const { daten: dokumentGroessen } = await alleZeilen<{
+    id: string;
+    groesse_bytes: number | null;
+  }>(
+    (vonZeile, bisZeile) =>
+      supabase
+        .from("dokumente")
+        .select("id, groesse_bytes")
+        .neq("speicherpfad", "pending")
+        .order("id", { ascending: true })
+        .range(vonZeile, bisZeile) as unknown as PromiseLike<{
+        data: { id: string; groesse_bytes: number | null }[] | null;
+        error: { message: string } | null;
+      }>,
+    { schluessel: (d) => d.id }
   );
+
+  const anzahlDokumente = dokumentGroessen.length;
+  const bytesDokumente = summeBytes(dokumentGroessen);
 
   const { data: historie } = await supabase
     .from("belege_exporte")
@@ -233,9 +259,9 @@ export default async function ExportPage({
         </button>
       </form>
 
-      {error && (
+      {ladeFehler && (
         <div className="rounded bg-red-50 text-red-700 text-sm px-3 py-2 mb-4">
-          {error.message}
+          {ladeFehler}
         </div>
       )}
 

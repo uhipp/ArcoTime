@@ -4,6 +4,7 @@ import { createClient } from "@/lib/supabase/server";
 import { heuteIso } from "@/lib/date-utils";
 import type { ZeiteintragMitDetails } from "@/lib/types";
 import { darf } from "@/lib/berechtigungen";
+import { alleZeilen } from "@/lib/alle-zeilen";
 
 // Exakte Spaltenreihenfolge/-namen aus der Comatic-Musterdatei
 // (Zeile 1 der Vorlage, ohne Spalte A / Zeile 2, die nur der Erklärung dienten).
@@ -74,16 +75,29 @@ export async function GET(request: NextRequest) {
   }
   const belegnummerVon = new Map((belege ?? []).map((b) => [b.id, b.belegnummer]));
 
-  const { data: zeilenRaw, error } = await supabase
-    .from("v_zeiteintraege")
-    .select("*")
-    .in("beleg_id", belegIds)
-    .order("datum", { ascending: true });
+  // Seitenweise, nicht in einem Zug: PostgREST gibt höchstens 1000 Zeilen
+  // heraus – lautlos. Vorher endete die Datei für die Buchhaltung dort,
+  // ohne dass man es ihr ansah. Die Sortierung trägt id als eindeutiges
+  // zweites Feld, sonst kann beim Blättern eine Zeile doppelt erscheinen
+  // und eine andere fehlen; siehe alleZeilen().
+  const { daten: zeilen, fehler } = await alleZeilen<ZeiteintragMitDetails>(
+    (von, bis) =>
+      supabase
+        .from("v_zeiteintraege")
+        .select("*")
+        .in("beleg_id", belegIds)
+        .order("datum", { ascending: true })
+        .order("id", { ascending: true })
+        .range(von, bis) as unknown as PromiseLike<{
+        data: ZeiteintragMitDetails[] | null;
+        error: { message: string } | null;
+      }>,
+    { schluessel: (z) => z.id }
+  );
 
-  if (error) {
-    return NextResponse.json({ error: error.message }, { status: 400 });
+  if (fehler) {
+    return NextResponse.json({ error: fehler }, { status: 400 });
   }
-  const zeilen = (zeilenRaw as ZeiteintragMitDetails[] | null) ?? [];
 
   const workbook = new ExcelJS.Workbook();
   const sheet = workbook.addWorksheet("Export");
