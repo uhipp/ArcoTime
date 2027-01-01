@@ -36,7 +36,11 @@ Links wählt ihr die Datei und sagt, **welche Spalte welches Feld ist**. Rechts 
 
 Pflicht ist allein **Name / Firma**. Alles andere ist freiwillig; nicht zugeordnete Felder bleiben leer oder behalten ihren Standardwert (Land CH, Währung CHF, Zahlungsfrist 30 Tage, Rabatt 0 %, "Ist Kunde" ja).
 
+### Wo ArcoTime zwei Felder hat und eure Datei eines
+
 **Strasse und Hausnummer** führt ArcoTime getrennt. Eine Spalte genügt trotzdem: Eine Hausnummer am Ende wird automatisch abgetrennt – "Baselmattweg 45" wird zu Strasse *Baselmattweg* und Nr. *45*. "Im Winkel" bleibt ganz im Strassenfeld. Führt eure Datei die Nummer in einer eigenen Spalte, ordnet ihr beide zu.
+
+**PLZ und Ort** ebenso. Steht bei euch "4123 Allschwil" in einer Spalte, ordnet ihr diese dem Feld **"PLZ und Ort (eine Spalte)"** zu und lasst PLZ und Ort darunter leer. Die führende Zahl wird zur PLZ, der Rest zum Ort; ein Länderkürzel davor ("CH-8001 Zürich") fällt weg. Hat eure Datei zwei getrennte Spalten, ordnet ihr wie gewohnt PLZ und Ort einzeln zu – beides gleichzeitig lehnt die Prüfung ab, weil dann nicht zu erkennen wäre, was gelten soll.
 
 ## Der Adress-Schlüssel bleibt in der Regel leer
 
@@ -44,7 +48,9 @@ ArcoTime vergibt jeder Adresse selbst eine kurze, fortlaufende Nummer ab 10001 (
 
 Deshalb ordnet ihr eine Spalte mit den Nummern des alten Systems **normalerweise nicht** zu: Ihr holt euch die ArcoTime-Nummern nach dem Import aus der Adressliste und tragt sie im anderen System als Fremdreferenz nach.
 
-Wer die alten Nummern stattdessen behalten will, ordnet die Spalte zu. Sie müssen dann eindeutig sein – ein doppelter Schlüssel wird in der Prüfung als Fehler angezeigt.
+**Ausnahme – und für den Abgleich mit der Buchhaltung der wichtigere Fall:** Steht in eurer Datei bereits die ArcoTime-Nummer als Fremdreferenz (in Comatic das Feld *Remote_ID*), dann ordnet die Spalte zu. Der Import findet darüber die richtige Adresse, ganz ohne Namensvergleich – das ist der sicherste Weg.
+
+Darunter erscheint dann ein Häkchen: **"Den Adress-Schlüssel aus der Datei auch speichern"**. Lasst es leer. Ohne Häkchen dient die Spalte nur dem Wiedererkennen; eine bestehende Adresse wird gefunden, eine **neue** bekommt trotzdem ihre eigene ArcoTime-Nummer. Mit Häkchen würde die Nummer des anderen Systems übernommen – das wollt ihr nur, wenn ihr dessen Nummernkreis bewusst weiterführt. Die Schlüssel müssen dann eindeutig sein; ein doppelter wird in der Prüfung als Fehler angezeigt.
 
 ## Adressen, die es schon gibt
 
@@ -54,6 +60,16 @@ Ihr entscheidet, was mit einer erkannten Adresse geschieht:
 
 * **Übergehen** (Vorgabe): Nur anlegen, was fehlt. Nichts Bestehendes wird angefasst.
 * **Aktualisieren**: Die Werte aus der Datei werden übernommen – aber nur dort, wo die Datei etwas stehen hat. Eine leere Spalte löscht nichts.
+
+### Unterschiede sehen und entscheiden
+
+Passt eine Zeile auf eine bestehende Adresse, steht in der Vorschau, **wie viele Felder abweichen**. Ein Klick darauf klappt die Gegenüberstellung auf: je Feld nebeneinander, was in ArcoTime steht und was in der Datei – und daneben die Wahl, was gelten soll.
+
+Vorbelegt ist immer **die Datei**: Wer eine geprüfte Adressliste einliest, will sie übernehmen, sonst hätte er sie nicht eingelesen. Aber jede einzelne Abweichung lässt sich auf **behalten** stellen, und zwei Knöpfe schalten eine ganze Adresse auf einmal um. Der durchgestrichene Wert ist der, der verschwindet.
+
+Im Modus *Übergehen* ist die Gegenüberstellung reine Ansicht – sie zeigt, was liegen bliebe. Auch dort steht die Zahl der Abweichungen in der Bemerkung, damit "gibt es bereits" nicht mit "ist schon richtig" verwechselt wird.
+
+Ist eine gefundene Adresse in allen Feldern identisch, wird sie übergangen statt geändert. Eine Änderung ohne Änderung ist keine.
 
 ### Wenn der Name nicht genau stimmt
 

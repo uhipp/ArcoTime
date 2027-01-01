@@ -34,7 +34,11 @@ export const ADRESS_SPALTEN = [
 
 export type Adresswerte = Record<string, string | number | boolean | null>;
 
-export type VorhandeneAdresse = {
+// Die bestehende Adresse mit ALLEN Feldern, nicht nur den vier zum
+// Wiedererkennen: Die Vorschau stellt Feld für Feld gegenüber, was
+// dasteht und was kommen würde. Ohne die alten Werte gäbe es nichts zu
+// vergleichen – und der Anwender müsste glauben statt sehen.
+export type VorhandeneAdresse = Adresswerte & {
   id: string;
   name: string;
   vorname: string | null;
@@ -42,11 +46,31 @@ export type VorhandeneAdresse = {
   adress_schluessel: string | null;
 };
 
+/** Ein Feld, in dem sich Bestand und Datei unterscheiden. */
+export type Unterschied = {
+  feld: string;
+  label: string;
+  bisher: string;
+  neu: string;
+};
+
 export type Befund =
   /** `hinweis`: eine ähnlich heissende Adresse gibt es schon – geprüft wird vom Anwender. */
   | { art: "neu"; werte: Adresswerte; hinweis?: string }
-  | { art: "aktualisieren"; werte: Adresswerte; treffer: VorhandeneAdresse; hinweis?: string }
-  | { art: "uebersprungen"; grund: string; treffer?: VorhandeneAdresse }
+  | {
+      art: "aktualisieren";
+      werte: Adresswerte;
+      treffer: VorhandeneAdresse;
+      hinweis?: string;
+      unterschiede: Unterschied[];
+    }
+  | {
+      art: "uebersprungen";
+      grund: string;
+      treffer?: VorhandeneAdresse;
+      /** Auch beim Übergehen sichtbar: Was bliebe ungenutzt liegen? */
+      unterschiede?: Unterschied[];
+    }
   | { art: "fehler"; grund: string };
 
 export type GeplanteZeile = {
@@ -89,6 +113,32 @@ export function teileStrasse(text: string): { strasse: string | null; hausnummer
   // Steht NUR eine Nummer da, ist es keine Strasse mit Nummer.
   if (!strasse) return { strasse: roh, hausnummer: null };
   return { strasse, hausnummer: treffer[1].trim() };
+}
+
+/**
+ * „4123 Allschwil" in PLZ und Ort zerlegen.
+ *
+ * Comatic führt beides in einer Spalte, ArcoTime in zweien. Erkannt
+ * wird die führende Zahlengruppe; der Rest ist der Ort. Damit gehen
+ * auch „CH-4123 Allschwil" und „4123  Allschwil" (zwei Leerzeichen).
+ * Steht keine führende Zahl da, bleibt alles im Ortsfeld – lieber
+ * nichts kaputt machen als schlau raten, dieselbe Regel wie bei der
+ * Strasse.
+ */
+export function teilePlzOrt(text: string): { plz: string | null; ort: string | null } {
+  const roh = text.trim();
+  if (!roh) return { plz: null, ort: null };
+
+  // Länderkürzel davor ist in Exportdateien verbreitet und gehört
+  // weder in die PLZ noch in den Ort.
+  const ohneLand = roh.replace(/^[A-Za-z]{1,3}\s*-\s*/, "").trim();
+  const treffer = ohneLand.match(/^([0-9]{4,6})\s+(.+)$/);
+  if (!treffer) {
+    // Nur eine Zahl und sonst nichts: Das ist eine PLZ, kein Ort.
+    if (/^[0-9]{4,6}$/.test(ohneLand)) return { plz: ohneLand, ort: null };
+    return { plz: null, ort: ohneLand || null };
+  }
+  return { plz: treffer[1], ort: treffer[2].trim() };
 }
 
 /** „1'250.50“, „1250,50“, „1 250.5“ – alles dieselbe Zahl. */
@@ -211,8 +261,18 @@ function werteAusZeile(
   const fehler: string[] = [];
 
   for (const feld of felder) {
-    // Strasse und Hausnummer hängen zusammen – unten in einem Zug.
-    if (feld.schluessel === "strasse" || feld.schluessel === "hausnummer") continue;
+    // Strasse/Hausnummer und PLZ/Ort hängen zusammen – unten in einem
+    // Zug. „plz_ort" ist ausserdem kein Feld der Datenbank, sondern nur
+    // eine Eingabeform; gespeichert werden seine beiden Hälften.
+    if (
+      feld.schluessel === "strasse" ||
+      feld.schluessel === "hausnummer" ||
+      feld.schluessel === "plz" ||
+      feld.schluessel === "ort" ||
+      feld.schluessel === "plz_ort"
+    ) {
+      continue;
+    }
 
     const roh = lies(feld.schluessel);
 
@@ -257,6 +317,20 @@ function werteAusZeile(
     if (geteilt.hausnummer) werte.hausnummer = geteilt.hausnummer;
   }
 
+  // PLZ und Ort: dasselbe Muster. Die getrennten Spalten haben Vorrang,
+  // falls jemand beides zuordnet – was ausdrücklicher ist, gewinnt.
+  const plzRoh = lies("plz");
+  const ortRoh = lies("ort");
+  const plzOrtRoh = lies("plz_ort");
+  if (plzRoh || ortRoh) {
+    if (plzRoh) werte.plz = plzRoh;
+    if (ortRoh) werte.ort = ortRoh;
+  } else if (plzOrtRoh) {
+    const geteilt = teilePlzOrt(plzOrtRoh);
+    if (geteilt.plz) werte.plz = geteilt.plz;
+    if (geteilt.ort) werte.ort = geteilt.ort;
+  }
+
   if (!werte.name) {
     // Die Pflichtmeldung steht schon oben, wenn die Spalte zugeordnet und
     // leer war. Ist sie gar nicht zugeordnet, sagt das die Prüfung vorher.
@@ -289,9 +363,12 @@ export async function ladeVorhandeneAdressen(
     (von, bis) =>
       supabase
         .from("kunden")
-        .select("id, name, vorname, plz, adress_schluessel")
+        .select(["id", ...ADRESS_SPALTEN].join(", "))
         .order("id")
-        .range(von, bis),
+        .range(von, bis) as unknown as PromiseLike<{
+        data: VorhandeneAdresse[] | null;
+        error: { message: string } | null;
+      }>,
     { schluessel: (z) => z.id }
   );
 }
@@ -300,6 +377,51 @@ export async function ladeVorhandeneAdressen(
 // Der Plan
 // ---------------------------------------------------------------------
 
+// ---------------------------------------------------------------------
+// Was sich ändern würde
+// ---------------------------------------------------------------------
+
+/** Anzeigeform eines Werts in der Gegenüberstellung. */
+function alsAnzeige(wert: unknown): string {
+  if (wert === null || wert === undefined || wert === "") return "—";
+  if (typeof wert === "boolean") return wert ? "ja" : "nein";
+  return String(wert);
+}
+
+const FELD_LABEL: Record<string, string> = Object.fromEntries(
+  ZIELE.adressen.felder.map((f) => [f.schluessel, f.label])
+);
+
+/**
+ * Feld für Feld, was dasteht und was kommen würde.
+ *
+ * Verglichen werden nur Felder, die die Datei überhaupt mitbringt –
+ * eine leere Spalte ist keine Änderung, sondern eine Nichtaussage.
+ * Deshalb steht in `werte` von Anfang an nur, was gefüllt war.
+ */
+export function unterschiedeZu(
+  bestehend: VorhandeneAdresse,
+  werte: Adresswerte
+): Unterschied[] {
+  const liste: Unterschied[] = [];
+  for (const feld of ADRESS_SPALTEN) {
+    if (!(feld in werte)) continue;
+    const neu = werte[feld];
+    const alt = bestehend[feld] ?? null;
+    // Zahlen und Text vergleichen sich über die Anzeigeform: In der
+    // Datenbank steht numeric, aus der Datei kommt eine Zahl, und
+    // 30 gegen "30" wäre sonst ein Unterschied, der keiner ist.
+    if (alsAnzeige(alt) === alsAnzeige(neu)) continue;
+    liste.push({
+      feld,
+      label: FELD_LABEL[feld] ?? feld,
+      bisher: alsAnzeige(alt),
+      neu: alsAnzeige(neu),
+    });
+  }
+  return liste;
+}
+
 export function pruefeZuordnung(zuordnung: Record<string, string>): string | null {
   const felder = ZIELE.adressen.felder;
   for (const feld of felder) {
@@ -307,14 +429,36 @@ export function pruefeZuordnung(zuordnung: Record<string, string>): string | nul
       return `Das Pflichtfeld „${feld.label}“ ist keiner Spalte zugeordnet. Ohne Namen lässt sich keine Adresse anlegen.`;
     }
   }
+  if (zuordnung.plz_ort && (zuordnung.plz || zuordnung.ort)) {
+    return (
+      "„PLZ und Ort (eine Spalte)“ ist zugeordnet und zusätzlich PLZ oder Ort " +
+      "einzeln. Bitte das eine oder das andere – sonst ist nicht zu erkennen, " +
+      "was gelten soll."
+    );
+  }
   return null;
 }
+
+export type PlanOptionen = {
+  /**
+   * Soll der mitgebrachte Adress-Schlüssel GESPEICHERT werden – oder
+   * dient er nur dem Wiedererkennen?
+   *
+   * Der zweite Fall ist der Regelfall und die Vorgabe: In der
+   * Buchhaltung steht die ArcoTime-Nummer als Fremdreferenz, also
+   * findet der Import über sie die richtige Adresse – eine NEUE
+   * Adresse soll aber ihre Nummer von ArcoTime bekommen und nicht die
+   * des abgebenden Systems tragen.
+   */
+  schluesselSpeichern?: boolean;
+};
 
 export function baueImportplan(
   datei: Importdatei,
   zuordnung: Record<string, string>,
   modus: Modus,
-  vorhandene: VorhandeneAdresse[]
+  vorhandene: VorhandeneAdresse[],
+  optionen: PlanOptionen = {}
 ): Importplan {
   const felder = ZIELE.adressen.felder;
   const spaltenIndex = new Map(datei.spalten.map((s, i) => [s, i]));
@@ -389,6 +533,10 @@ export function baueImportplan(
     const mitgebracht = schluesselZugeordnet
       ? String(werte.adress_schluessel ?? "").trim()
       : "";
+    // Der Schlüssel ist gelesen; ob er auch gespeichert wird, ist eine
+    // zweite Frage. Ohne das Häkchen bleibt er ein Suchbegriff.
+    if (!optionen.schluesselSpeichern) delete werte.adress_schluessel;
+
     const name = werte.name as string;
     const vorname = (werte.vorname as string | null) ?? null;
     const plz = (werte.plz as string | null) ?? null;
@@ -479,9 +627,32 @@ export function baueImportplan(
       }
       schonZugeordnet.set(treffer.id, nummer);
 
+      const unterschiede = unterschiedeZu(treffer, werte);
+
       if (modus === "aktualisieren") {
+        if (unterschiede.length === 0) {
+          // Nichts zu tun ist nicht dasselbe wie „geändert". Sonst
+          // zählt die Zusammenfassung 500 Änderungen, von denen keine
+          // eine ist, und der Lauf schreibt 500 Zeilen ohne Wirkung.
+          uebersprungen++;
+          zeilen.push({
+            nummer,
+            anzeige,
+            befund: {
+              art: "uebersprungen",
+              grund: `Gibt es bereits (Schlüssel ${treffer.adress_schluessel ?? "—"}) – identisch.`,
+              treffer,
+              unterschiede,
+            },
+          });
+          return;
+        }
         aktualisieren++;
-        zeilen.push({ nummer, anzeige, befund: { art: "aktualisieren", werte, treffer } });
+        zeilen.push({
+          nummer,
+          anzeige,
+          befund: { art: "aktualisieren", werte, treffer, unterschiede },
+        });
       } else {
         uebersprungen++;
         zeilen.push({
@@ -489,8 +660,16 @@ export function baueImportplan(
           anzeige,
           befund: {
             art: "uebersprungen",
-            grund: `Gibt es bereits (Schlüssel ${treffer.adress_schluessel ?? "—"}).`,
+            // Auch beim Übergehen muss dastehen, was liegen bleibt.
+            // Sonst wiegt sich der Anwender in Sicherheit, weil „gibt
+            // es bereits" wie „ist schon richtig" klingt.
+            grund:
+              unterschiede.length > 0
+                ? `Gibt es bereits (Schlüssel ${treffer.adress_schluessel ?? "—"}) – ` +
+                  `${unterschiede.length} ${unterschiede.length === 1 ? "Feld weicht" : "Felder weichen"} ab.`
+                : `Gibt es bereits (Schlüssel ${treffer.adress_schluessel ?? "—"}) – identisch.`,
             treffer,
+            unterschiede,
           },
         });
       }

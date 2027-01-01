@@ -1,9 +1,10 @@
 "use client";
 
-import { useRef, useState, useTransition } from "react";
+import { Fragment, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { DeleteButton } from "@/components/delete-button";
 import type { Importfeld } from "@/lib/import/felder";
+import type { Unterschied } from "@/lib/import/adressen";
 import {
   fuehreImportAus,
   leseDatei,
@@ -74,6 +75,10 @@ export function ImportMaske({
   const [meldung, setMeldung] = useState<string | null>(null);
   const [erfolg, setErfolg] = useState<string | null>(null);
   const [vorlagenName, setVorlagenName] = useState("");
+  /** Je Zeilennummer die Felder, die BLEIBEN sollen, wie sie sind. */
+  const [ausnahmen, setAusnahmen] = useState<Record<number, string[]>>({});
+  const [schluesselSpeichern, setSchluesselSpeichern] = useState(false);
+  const [offeneZeile, setOffeneZeile] = useState<number | null>(null);
   const [gewaehlteVorlage, setGewaehlteVorlage] = useState("");
   const [laeuft, starte] = useTransition();
   const router = useRouter();
@@ -102,6 +107,8 @@ export function ImportMaske({
     fd.set("zuordnung", JSON.stringify(zuordnung));
     fd.set("modus", modus);
     fd.set("dateiname", datei.name);
+    fd.set("schluesselSpeichern", String(schluesselSpeichern));
+    fd.set("ausnahmen", JSON.stringify(ausnahmen));
     return fd;
   }
 
@@ -109,6 +116,7 @@ export function ImportMaske({
     const datei = dateiFeld.current?.files?.[0];
     setPlan(null);
     setMeldung(null);
+    setAusnahmen({});
     if (!datei) {
       setGelesen(null);
       setZuordnung({});
@@ -129,7 +137,30 @@ export function ImportMaske({
     const fd = baueFormular();
     if (!fd) return;
     setMeldung(null);
+    setOffeneZeile(null);
     starte(async () => setPlan(await planeImport(fd)));
+  }
+
+  /** Ein Feld behalten, wie es ist – oder doch überschreiben lassen. */
+  function setzeAusnahme(zeile: number, feld: string, uebernehmen: boolean) {
+    setAusnahmen((bisher) => {
+      const felder = new Set(bisher[zeile] ?? []);
+      if (uebernehmen) felder.delete(feld);
+      else felder.add(feld);
+      const neu = { ...bisher };
+      if (felder.size === 0) delete neu[zeile];
+      else neu[zeile] = [...felder];
+      return neu;
+    });
+  }
+
+  function setzeAlle(zeile: number, felder: string[], uebernehmen: boolean) {
+    setAusnahmen((bisher) => {
+      const neu = { ...bisher };
+      if (uebernehmen) delete neu[zeile];
+      else neu[zeile] = felder;
+      return neu;
+    });
   }
 
   function importieren() {
@@ -309,6 +340,7 @@ export function ImportMaske({
                   onChange={() => {
                     setModus("nur_neue");
                     setPlan(null);
+                    setAusnahmen({});
                   }}
                   className="mt-0.5"
                 />
@@ -327,6 +359,7 @@ export function ImportMaske({
                   onChange={() => {
                     setModus("aktualisieren");
                     setPlan(null);
+                    setAusnahmen({});
                   }}
                   className="mt-0.5"
                 />
@@ -338,6 +371,28 @@ export function ImportMaske({
                   </span>
                 </span>
               </label>
+              {zuordnung.adress_schluessel && (
+                <label className="mt-3 flex items-start gap-2 text-sm border-t pt-3">
+                  <input
+                    type="checkbox"
+                    checked={schluesselSpeichern}
+                    onChange={(e) => {
+                      setSchluesselSpeichern(e.target.checked);
+                      setPlan(null);
+                      setAusnahmen({});
+                    }}
+                    className="mt-0.5"
+                  />
+                  <span>
+                    Den Adress-Schlüssel aus der Datei auch speichern
+                    <span className="block text-xs text-gray-500">
+                      Ohne Häkchen dient die Spalte nur dem Wiedererkennen: Eine
+                      bestehende Adresse wird darüber gefunden, eine neue bekommt
+                      trotzdem ihre eigene ArcoTime-Nummer.
+                    </span>
+                  </span>
+                </label>
+              )}
               <p className="text-xs text-gray-400 mt-2">
                 Wiedererkannt wird eine Adresse an Name und Vorname; die PLZ
                 entscheidet erst, wenn mehrere gleich heissen. Umlaute und ihre
@@ -376,10 +431,17 @@ export function ImportMaske({
                       return (
                         <tr key={feld.schluessel}>
                           <td className="py-1.5 pr-2 align-top w-[9rem]">
-                            <span className={feld.pflicht ? "font-medium" : ""}>
+                            {/* Eigenes <label> statt nur Text in der Zelle:
+                                Sonst steht da für ein Vorleseprogramm eine
+                                Auswahlliste ohne Namen – zwanzig Stück
+                                untereinander, alle gleich. */}
+                            <label
+                              htmlFor={`zuordnung-${feld.schluessel}`}
+                              className={feld.pflicht ? "font-medium" : ""}
+                            >
                               {feld.label}
                               {feld.pflicht && <span className="text-red-600"> *</span>}
-                            </span>
+                            </label>
                             {feld.hinweis && (
                               <span className="block text-[11px] leading-tight text-gray-400">
                                 {feld.hinweis}
@@ -388,6 +450,7 @@ export function ImportMaske({
                           </td>
                           <td className="py-1.5 align-top">
                             <select
+                              id={`zuordnung-${feld.schluessel}`}
                               value={gewaehlt}
                               onChange={(e) => {
                                 setZuordnung((bisher) => {
@@ -397,6 +460,7 @@ export function ImportMaske({
                                   return neu;
                                 });
                                 setPlan(null);
+                                setAusnahmen({});
                               }}
                               className={`w-full rounded border px-2 py-1 text-sm focus:outline-none focus:ring-2 focus:ring-arcos-steel ${
                                 feld.pflicht && !gewaehlt
@@ -505,6 +569,11 @@ export function ImportMaske({
             <Pruefergebnis
               plan={plan}
               laeuft={laeuft}
+              ausnahmen={ausnahmen}
+              offeneZeile={offeneZeile}
+              onOeffnen={setOffeneZeile}
+              onFeld={setzeAusnahme}
+              onAlleFelder={setzeAlle}
               onImportieren={importieren}
               onZurueck={() => setPlan(null)}
             />
@@ -607,11 +676,21 @@ function Dateivorschau({
 function Pruefergebnis({
   plan,
   laeuft,
+  ausnahmen,
+  offeneZeile,
+  onOeffnen,
+  onFeld,
+  onAlleFelder,
   onImportieren,
   onZurueck,
 }: {
   plan: PlanErgebnis;
   laeuft: boolean;
+  ausnahmen: Record<number, string[]>;
+  offeneZeile: number | null;
+  onOeffnen: (zeile: number | null) => void;
+  onFeld: (zeile: number, feld: string, uebernehmen: boolean) => void;
+  onAlleFelder: (zeile: number, felder: string[], uebernehmen: boolean) => void;
   onImportieren: () => void;
   onZurueck: () => void;
 }) {
@@ -691,30 +770,73 @@ function Pruefergebnis({
                     .filter(Boolean)
                     .join(", ")
                 : "";
+              const unterschiede =
+                b.art === "aktualisieren" || b.art === "uebersprungen" ? (b.unterschiede ?? []) : [];
+              const offen = offeneZeile === z.nummer;
+              const behalten = new Set(ausnahmen[z.nummer] ?? []);
+              const aenderbar = b.art === "aktualisieren";
+
               return (
-                <tr key={z.nummer}>
-                  <td className="px-3 py-1.5 text-xs text-gray-400">{z.nummer}</td>
-                  <td className="px-3 py-1.5">
-                    <span
-                      className={`inline-block rounded px-2 py-0.5 text-xs font-medium ${BEFUND_FARBE[b.art]}`}
-                    >
-                      {BEFUND_WORT[b.art]}
-                    </span>
-                  </td>
-                  <td className="px-3 py-1.5">
-                    <span className="font-medium">{z.anzeige}</span>
-                    {ort && <span className="block text-xs text-gray-400">{ort}</span>}
-                  </td>
-                  <td className="px-3 py-1.5 text-xs text-gray-500">
-                    {"grund" in b ? (
-                      b.grund
-                    ) : b.hinweis ? (
-                      <span className="text-amber-700">{b.hinweis}</span>
-                    ) : (
-                      ""
-                    )}
-                  </td>
-                </tr>
+                <Fragment key={z.nummer}>
+                  <tr className={offen ? "bg-blue-50/50" : undefined}>
+                    <td className="px-3 py-1.5 text-xs text-gray-400 align-top">{z.nummer}</td>
+                    <td className="px-3 py-1.5 align-top">
+                      <span
+                        className={`inline-block rounded px-2 py-0.5 text-xs font-medium ${BEFUND_FARBE[b.art]}`}
+                      >
+                        {BEFUND_WORT[b.art]}
+                      </span>
+                    </td>
+                    <td className="px-3 py-1.5 align-top">
+                      <span className="font-medium">{z.anzeige}</span>
+                      {ort && <span className="block text-xs text-gray-400">{ort}</span>}
+                    </td>
+                    <td className="px-3 py-1.5 text-xs text-gray-500 align-top">
+                      {unterschiede.length > 0 ? (
+                        <button
+                          type="button"
+                          onClick={() => onOeffnen(offen ? null : z.nummer)}
+                          className="text-left text-arcos-steel hover:underline"
+                        >
+                          {offen ? "▾" : "▸"} {unterschiede.length}{" "}
+                          {unterschiede.length === 1 ? "Unterschied" : "Unterschiede"}
+                          {behalten.size > 0 && (
+                            <span className="text-gray-500">
+                              {" "}
+                              · {behalten.size} behalten
+                            </span>
+                          )}
+                          {!aenderbar && (
+                            <span className="block text-gray-400">
+                              {"grund" in b ? b.grund : ""}
+                            </span>
+                          )}
+                        </button>
+                      ) : "grund" in b ? (
+                        b.grund
+                      ) : b.hinweis ? (
+                        <span className="text-amber-700">{b.hinweis}</span>
+                      ) : (
+                        ""
+                      )}
+                    </td>
+                  </tr>
+                  {offen && unterschiede.length > 0 && (
+                    <tr className="bg-blue-50/50">
+                      <td />
+                      <td colSpan={3} className="px-3 pb-3">
+                        <Gegenueberstellung
+                          zeile={z.nummer}
+                          unterschiede={unterschiede}
+                          behalten={behalten}
+                          aenderbar={aenderbar}
+                          onFeld={onFeld}
+                          onAlleFelder={onAlleFelder}
+                        />
+                      </td>
+                    </tr>
+                  )}
+                </Fragment>
               );
             })}
           </tbody>
@@ -727,6 +849,115 @@ function Pruefergebnis({
         )}
       </div>
     </>
+  );
+}
+
+// Was dasteht, was kommen würde – und wer gewinnt.
+//
+// Die Vorgabe ist die Datei: Wer eine geprüfte Adressliste aus der
+// Buchhaltung einliest, will sie übernehmen, sonst hätte er sie nicht
+// eingelesen. Aber „Vorgabe" heisst nicht „ungefragt": Jede Abweichung
+// steht einzeln da, mit beiden Werten nebeneinander, und jede lässt
+// sich abwählen. Ein Import, der Gepflegtes stumm überschreibt, wäre
+// kein Werkzeug, sondern ein Risiko.
+function Gegenueberstellung({
+  zeile,
+  unterschiede,
+  behalten,
+  aenderbar,
+  onFeld,
+  onAlleFelder,
+}: {
+  zeile: number;
+  unterschiede: Unterschied[];
+  behalten: Set<string>;
+  /** Im Modus „Übergehen" ist die Liste reine Information. */
+  aenderbar: boolean;
+  onFeld: (zeile: number, feld: string, uebernehmen: boolean) => void;
+  onAlleFelder: (zeile: number, felder: string[], uebernehmen: boolean) => void;
+}) {
+  const alleFelder = unterschiede.map((u) => u.feld);
+
+  return (
+    <div className="rounded border bg-white">
+      <div className="flex flex-wrap items-center gap-3 border-b px-3 py-2 text-xs">
+        <span className="font-medium text-gray-500">Was geändert wird</span>
+        {aenderbar ? (
+          <span className="ml-auto flex items-center gap-3">
+            <button
+              type="button"
+              onClick={() => onAlleFelder(zeile, alleFelder, true)}
+              className="text-arcos-steel hover:underline"
+            >
+              alles aus der Datei
+            </button>
+            <button
+              type="button"
+              onClick={() => onAlleFelder(zeile, alleFelder, false)}
+              className="text-arcos-steel hover:underline"
+            >
+              alles behalten
+            </button>
+          </span>
+        ) : (
+          <span className="ml-auto text-gray-400">
+            Nur zur Ansicht – zum Übernehmen oben auf „aktualisieren“ stellen.
+          </span>
+        )}
+      </div>
+      <table className="w-full text-xs">
+        <thead className="text-left text-gray-500">
+          <tr>
+            <th className="px-3 py-1.5 font-medium w-[9rem]">Feld</th>
+            <th className="px-3 py-1.5 font-medium">In ArcoTime</th>
+            <th className="px-3 py-1.5 font-medium">In der Datei</th>
+            {aenderbar && <th className="px-3 py-1.5 font-medium w-[11rem]">Was gilt</th>}
+          </tr>
+        </thead>
+        <tbody className="divide-y">
+          {unterschiede.map((u) => {
+            const bleibt = behalten.has(u.feld);
+            return (
+              <tr key={u.feld}>
+                <td className="px-3 py-1.5 text-gray-500">{u.label}</td>
+                <td
+                  className={`px-3 py-1.5 ${bleibt || !aenderbar ? "font-medium" : "text-gray-400 line-through"}`}
+                >
+                  {u.bisher}
+                </td>
+                <td className={`px-3 py-1.5 ${bleibt ? "text-gray-400 line-through" : "font-medium"}`}>
+                  {u.neu}
+                </td>
+                {aenderbar && (
+                  <td className="px-3 py-1.5">
+                    <span className="flex gap-3">
+                      <label className="flex items-center gap-1">
+                        <input
+                          type="radio"
+                          name={`feld-${zeile}-${u.feld}`}
+                          checked={!bleibt}
+                          onChange={() => onFeld(zeile, u.feld, true)}
+                        />
+                        <span>Datei</span>
+                      </label>
+                      <label className="flex items-center gap-1">
+                        <input
+                          type="radio"
+                          name={`feld-${zeile}-${u.feld}`}
+                          checked={bleibt}
+                          onChange={() => onFeld(zeile, u.feld, false)}
+                        />
+                        <span>behalten</span>
+                      </label>
+                    </span>
+                  </td>
+                )}
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
   );
 }
 

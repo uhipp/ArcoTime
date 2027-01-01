@@ -47,6 +47,26 @@
       {
         "typ": "verbessert",
         "text": "**Zwei Zeilen können nie dieselbe bestehende Adresse treffen.** Sonst hätte beim Aktualisieren die zweite die erste überschrieben. Das ist jetzt ein Fehler mit Angabe der anderen Zeile."
+      },
+      {
+        "typ": "neu",
+        "text": "**Unterschiede sehen und je Feld entscheiden.** Passt eine Zeile auf eine bestehende Adresse, zeigt die Vorschau, wie viele Felder abweichen. Ein Klick klappt die Gegenüberstellung auf: links was in ArcoTime steht, rechts was in der Datei – und daneben die Wahl. Vorbelegt ist die Datei, weil man eine geprüfte Liste einliest, um sie zu übernehmen; jede einzelne Abweichung lässt sich trotzdem auf „behalten“ stellen."
+      },
+      {
+        "typ": "neu",
+        "text": "**PLZ und Ort aus einer Spalte.** Steht bei euch „4123 Allschwil“ zusammen in einem Feld, ordnet ihr es dem neuen Feld „PLZ und Ort (eine Spalte)“ zu – ArcoTime trennt es auf. Ein Länderkürzel davor („CH-8001 Zürich“) fällt weg."
+      },
+      {
+        "typ": "neu",
+        "text": "**Den Adress-Schlüssel nur zum Wiedererkennen verwenden.** Trägt eure Datei die ArcoTime-Nummer als Fremdreferenz, ordnet ihr die Spalte zu und lasst das Häkchen „auch speichern“ leer: Bestehende Adressen werden darüber sicher gefunden, neue bekommen trotzdem ihre eigene Nummer."
+      },
+      {
+        "typ": "verbessert",
+        "text": "**Eine Adresse, die in allen Feldern gleich ist, wird übergangen statt geändert.** Sonst zählt die Zusammenfassung Änderungen, von denen keine eine ist."
+      },
+      {
+        "typ": "verbessert",
+        "text": "Die Auswahllisten der Feldzuordnung haben jetzt eine Beschriftung, die ein Vorleseprogramm findet – vorher waren es zwanzig namenlose Listen untereinander."
       }
     ]
   },

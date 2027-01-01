@@ -427,6 +427,16 @@ jetzt in der Vorschau — raten wäre schlimmer, schweigen auch. Und eine
 bestehende Adresse bekommt höchstens **eine** Zeile der Datei; sonst
 überschreibt beim Aktualisieren die zweite die erste.
 
+**Was der Nutzer daraufhin verlangt hat**, und was daraus geworden ist:
+Die Prüfung soll die Unterschiede zeigen, und er will entscheiden, was
+bleibt. Umgesetzt als aufklappbare Gegenüberstellung je Zeile — links
+der Wert in ArcoTime, rechts der aus der Datei, daneben die Wahl, mit
+der Datei als Vorgabe. Dazu das kombinierte Feld „PLZ und Ort (eine
+Spalte)", weil Comatic beides in einem führt, und ein Häkchen, mit dem
+der mitgebrachte Adress-Schlüssel nur zum **Wiedererkennen** dient,
+ohne gespeichert zu werden — das ist der Fall, wenn in der Buchhaltung
+die ArcoTime-Nummer als Fremdreferenz steht.
+
 Die Lehre ist dieselbe wie im August: **Am Gerät prüfen, nicht am
 Schreibtisch.** Die nachgebaute Testdatei war sauber — und genau
 deshalb fand sie keinen dieser Fehler. Echte Stammdaten sind lückenhaft

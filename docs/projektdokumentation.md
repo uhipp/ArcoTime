@@ -851,7 +851,31 @@ Doppel **innerhalb der Datei** werden zusammengefasst. Das ist nicht der Ausnahm
 
 Für Adressen, die es in ArcoTime schon gibt, entscheidet der Anwender: **übergehen** (Vorgabe) oder **aktualisieren**. Aktualisiert wird nur, wo die Datei etwas stehen hat — eine leere Spalte löscht nichts. Deshalb wird Zeile für Zeile geschrieben und nicht in einem Zug: Jede Zeile setzt andere Spalten, und ein gemeinsames Schreiben über alle würde die übrigen mit leeren Werten überschreiben und damit still Daten löschen, die in der Datei bloss nicht vorkamen.
 
-### 16.6 Prüfen, bevor geschrieben wird
+### 16.6 Zwei Felder hier, eines dort
+
+Comatic führt Strasse mit Hausnummer in einem Feld und PLZ mit Ort in einem zweiten. ArcoTime führt vier. Der Import trennt beide nach derselben Regel: Was sich eindeutig abtrennen lässt, wird abgetrennt; was nicht, bleibt ganz.
+
+Bei der Strasse ist das die Hausnummer am Ende (die Regel aus Migration 0033), bei PLZ und Ort die führende Zahlengruppe, ein Länderkürzel davor fällt weg. „Im Winkel" bleibt vollständig im Strassenfeld, „Allschwil" ohne Zahl vollständig im Ortsfeld. Lieber nichts kaputt machen als schlau raten.
+
+Das kombinierte Feld ist ein eigener Eintrag in der Zuordnung („PLZ und Ort (eine Spalte)") und hat bewusst **keine Erkennungsregel**: Eine Spalte heisst fast nie so, und eine Spalte namens „PLZ" dürfte auf keinen Fall dort landen — die Postleitzahl stünde sonst im Ortsfeld. Beides gleichzeitig zuzuordnen lehnt die Prüfung ab, weil dann nicht zu erkennen wäre, was gelten soll.
+
+### 16.7 Der Schlüssel als Suchbegriff, nicht als Wert
+
+Der wichtigste Fall beim Abgleich mit einer Buchhaltung ist nicht, den fremden Schlüssel zu übernehmen, sondern ihn zu **lesen**: Dort steht die ArcoTime-Nummer als Fremdreferenz, also findet der Import über sie die richtige Adresse — genau und ohne Namensvergleich.
+
+Eine **neue** Adresse soll ihre Nummer aber von ArcoTime bekommen und nicht die des abgebenden Systems tragen. Deshalb gibt es unter der Zuordnung ein Häkchen „Den Adress-Schlüssel aus der Datei auch speichern", und es ist leer vorbelegt: Ohne Häkchen ist die Spalte ein Suchbegriff, mit Häkchen ein Wert. Das sind zwei verschiedene Absichten, und sie in einer Zuordnung zu vermischen hiesse, die häufigere stillschweigend zur selteneren zu machen.
+
+### 16.8 Unterschiede zeigen, statt sie zu behaupten
+
+Passt eine Zeile auf eine bestehende Adresse, zeigt die Vorschau Feld für Feld, was dasteht und was kommen würde — aufklappbar, mit dem Wert, der verschwindet, durchgestrichen.
+
+Die Vorgabe ist die Datei. Das ist keine Bequemlichkeit, sondern die Lage: Wer eine geprüfte Adressliste aus der Buchhaltung einliest, will sie übernehmen, sonst hätte er sie nicht eingelesen. Aber „Vorgabe" heisst nicht „ungefragt" — jede Abweichung lässt sich einzeln auf „behalten" stellen, und zwei Knöpfe schalten eine ganze Adresse um. Ein Import, der Gepflegtes stumm überschreibt, wäre kein Werkzeug, sondern ein Risiko.
+
+Auch im Modus „Übergehen" steht die Zahl der Abweichungen da. „Gibt es bereits" klingt sonst wie „ist schon richtig", und das ist etwas ganz anderes.
+
+Und eine Adresse, die in allen Feldern identisch ist, wird übergangen statt geändert. Sonst zählte die Zusammenfassung fünfhundert Änderungen, von denen keine eine ist, und der Lauf schriebe fünfhundert Zeilen ohne Wirkung.
+
+### 16.9 Prüfen, bevor geschrieben wird
 
 Der Knopf **Import prüfen** zeigt Zeile für Zeile, was passieren würde, ohne etwas zu ändern: neu, zu ändern, übergangen, fehlerhaft — Fehler und Änderungen zuoberst, denn wer 500 Zeilen importiert, schaut nicht die ganze Liste durch, sondern das, was auffällt.
 
@@ -859,13 +883,13 @@ Derselbe Code baut die Vorschau und führt den Import aus. Eine Vorschau, die an
 
 Fehlerhafte Zeilen werden übergangen, der Rest läuft durch. Eine Zeile ohne Namen geht nicht; Text in einem Zahlenfeld auch nicht. Letzteres hat beim Prüfen der eigenen Arbeit einen Fehler zutage gefördert, der die Sorte Fehler ist, um die es in diesem Projekt immer wieder geht: Aus „bar" wurde durch das Entfernen aller Nicht-Ziffern ein leerer String, und `Number("")` ist **0**. Die Zahlungsfrist hätte auf null Tagen gestanden, ohne dass jemand etwas merkt.
 
-### 16.7 Der Rückweg
+### 16.10 Der Rückweg
 
 Jeder Lauf wird protokolliert — wer, wann, welche Datei, wie viele Adressen — **samt der Werte von vorher**. Dasselbe Muster wie bei der Datenpflege (Kapitel 14), aus demselben Grund: Geschützt wird nicht über Einwilligung, sondern über Rückholbarkeit. Ein Anwender kann nicht beurteilen, ob eine Zuordnung für seine 800 Adressen passt; seine Zustimmung ist schwacher Schutz, ein „rückgängig" ist echter.
 
 Rückgängig heisst: Angelegte Adressen werden gelöscht, geänderte zurückgeschrieben. Eine Ausnahme bleibt stehen — Adressen, an denen inzwischen ein Auftrag, eine Anfrage oder ein Dokument hängt. Sie zu löschen hiesse, diese Arbeit mitzulöschen. ArcoTime nennt danach die Zahl.
 
-### 16.8 Grenzen
+### 16.11 Grenzen
 
 Höchstens 10 MB je Datei und 10 000 Zeilen auf einmal. Grössere Bestände laufen in mehreren Dateien — schon Angelegtes wird beim zweiten Durchgang übergangen. Eine alte .xls-Datei wird nicht gelesen; die Meldung sagt, dass Excel sie über „Speichern unter" umwandelt.
 

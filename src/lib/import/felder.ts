@@ -116,6 +116,19 @@ export const ZIELE: Record<string, ImportZiel> = {
         aliasse: ["postfach", "postfach/adresse3", "adresse3", "adresse 3", "pf"],
       },
       {
+        schluessel: "plz_ort",
+        label: "PLZ und Ort (eine Spalte)",
+        typ: "text",
+        hinweis:
+          "Nur zuordnen, wenn beides in derselben Spalte steht, etwa " +
+          "„4123 Allschwil“. Die führende Zahl wird als PLZ genommen, der " +
+          "Rest als Ort. Dann die Felder PLZ und Ort darunter leer lassen.",
+        // Kein Alias: Eine Spalte heisst fast nie „PLZ und Ort", und eine
+        // Spalte „PLZ" darf auf keinen Fall hier landen – sonst stünde
+        // die Postleitzahl im Ortsfeld.
+        aliasse: [],
+      },
+      {
         schluessel: "plz",
         label: "PLZ",
         typ: "text",

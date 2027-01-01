@@ -81,6 +81,37 @@ function zuordnungAus(formData: FormData): Record<string, string> {
   }
 }
 
+function optionenAus(formData: FormData) {
+  return { schluesselSpeichern: formData.get("schluesselSpeichern") === "true" };
+}
+
+/**
+ * Felder, die der Anwender in der Vorschau abgewählt hat: je
+ * Zeilennummer die Felder, die BLEIBEN sollen, wie sie sind.
+ *
+ * Die Zeilennummer ist der Bezug und nicht eine laufende Nummer der
+ * Vorschau: Sie ändert sich nicht, solange dieselbe Datei und dieselbe
+ * Zuordnung gelten – und ändert der Anwender eines von beiden, wirft
+ * die Maske die Auswahl ohnehin weg.
+ */
+function ausnahmenAus(formData: FormData): Map<number, Set<string>> {
+  const karte = new Map<number, Set<string>>();
+  try {
+    const roh = JSON.parse(String(formData.get("ausnahmen") ?? "{}"));
+    if (!roh || typeof roh !== "object") return karte;
+    for (const [zeile, felder] of Object.entries(roh as Record<string, unknown>)) {
+      const nummer = Number(zeile);
+      if (!Number.isFinite(nummer) || !Array.isArray(felder)) continue;
+      karte.set(nummer, new Set(felder.filter((f): f is string => typeof f === "string")));
+    }
+  } catch {
+    // Unbrauchbare Auswahl heisst: keine Ausnahme. Lieber alles
+    // übernehmen, was die Vorschau gezeigt hat, als stillschweigend
+    // etwas anderes zu tun als dort stand.
+  }
+  return karte;
+}
+
 async function dateiAus(formData: FormData): Promise<Importdatei> {
   const datei = formData.get("datei");
   if (!(datei instanceof File) || datei.size === 0) {
@@ -145,7 +176,7 @@ export async function planeImport(formData: FormData): Promise<PlanErgebnis> {
     const { daten: vorhandene, fehler } = await ladeVorhandeneAdressen(supabase);
     if (fehler) return { ok: false, fehler };
 
-    const plan = baueImportplan(datei, zuordnung, modus, vorhandene);
+    const plan = baueImportplan(datei, zuordnung, modus, vorhandene, optionenAus(formData));
 
     // Fehler und Änderungen zuerst: Wer 500 Zeilen importiert, schaut
     // nicht die ganze Liste durch – er schaut, was auffällt.
@@ -191,7 +222,8 @@ export async function fuehreImportAus(formData: FormData): Promise<PlanErgebnis>
     const { daten: vorhandene, fehler: ladeFehler } = await ladeVorhandeneAdressen(supabase);
     if (ladeFehler) return { ok: false, fehler: ladeFehler };
 
-    const plan = baueImportplan(datei, zuordnung, modus, vorhandene);
+    const plan = baueImportplan(datei, zuordnung, modus, vorhandene, optionenAus(formData));
+    const ausnahmen = ausnahmenAus(formData);
 
     if (plan.neu === 0 && plan.aktualisieren === 0) {
       return {
@@ -207,7 +239,30 @@ export async function fuehreImportAus(formData: FormData): Promise<PlanErgebnis>
     const vorher: { id: string; neu: boolean; werte?: Adresswerte }[] = [];
 
     // --- Aktualisieren ---
-    const zuAendern = plan.zeilen.filter((z) => z.befund.art === "aktualisieren");
+    // Die abgewählten Felder fliegen raus, BEVOR irgendetwas geschrieben
+    // wird. Bleibt danach nichts mehr übrig, ist die Zeile keine
+    // Änderung mehr – sie zu zählen und eine leere Aktualisierung zu
+    // schreiben wäre beides falsch.
+    const zuAendern = plan.zeilen.filter((z) => {
+      if (z.befund.art !== "aktualisieren") return false;
+      const abgewaehlt = ausnahmen.get(z.nummer);
+      if (abgewaehlt) for (const feld of abgewaehlt) delete z.befund.werte[feld];
+      return Object.keys(z.befund.werte).length > 0;
+    });
+    const nichtsMehr = plan.aktualisieren - zuAendern.length;
+
+    // Alles abgewählt und nichts Neues: Dann ist auch nichts zu tun.
+    // Ohne diese Prüfung stünde danach ein Lauf über 0 Adressen in der
+    // Liste, und der Anwender hielte das für ein Ergebnis.
+    if (plan.neu === 0 && zuAendern.length === 0) {
+      return {
+        ok: false,
+        fehler:
+          "Nichts zu tun: Bei allen gefundenen Adressen ist jedes abweichende Feld " +
+          "abgewählt. Es gibt nichts anzulegen und nichts zu ändern.",
+      };
+    }
+
     if (zuAendern.length > 0) {
       const ids = zuAendern.map((z) => (z.befund as { treffer: { id: string } }).treffer.id);
       for (let i = 0; i < ids.length; i += STAPEL) {
@@ -285,7 +340,7 @@ export async function fuehreImportAus(formData: FormData): Promise<PlanErgebnis>
       dateiname,
       angelegt: anzulegen.length,
       aktualisiert: zuAendern.length,
-      uebersprungen: plan.uebersprungen,
+      uebersprungen: plan.uebersprungen + nichtsMehr,
       vorher,
     });
     if (protokollFehler) {
@@ -303,7 +358,9 @@ export async function fuehreImportAus(formData: FormData): Promise<PlanErgebnis>
     meldung =
       `${anzulegen.length} Adressen angelegt` +
       (zuAendern.length > 0 ? `, ${zuAendern.length} aktualisiert` : "") +
-      (plan.uebersprungen > 0 ? `, ${plan.uebersprungen} übersprungen` : "") +
+      (plan.uebersprungen + nichtsMehr > 0
+        ? `, ${plan.uebersprungen + nichtsMehr} übersprungen`
+        : "") +
       (plan.fehler > 0 ? `, ${plan.fehler} fehlerhaft` : "") +
       ".";
   } catch (e) {
