@@ -46,6 +46,18 @@ export type VorhandeneAdresse = Adresswerte & {
   adress_schluessel: string | null;
 };
 
+/** Nur die Angaben, die eine Adresse in einer Auswahlliste erkennbar machen. */
+export function alsWahl(a: VorhandeneAdresse): Wahlmoeglichkeit {
+  return {
+    id: a.id,
+    name: a.name,
+    vorname: a.vorname,
+    plz: a.plz,
+    ort: (a.ort as string | null) ?? null,
+    adress_schluessel: a.adress_schluessel,
+  };
+}
+
 /** Ein Feld, in dem sich Bestand und Datei unterscheiden. */
 export type Unterschied = {
   feld: string;
@@ -54,15 +66,42 @@ export type Unterschied = {
   neu: string;
 };
 
+/**
+ * Was der Anwender für EINE Zeile bestimmt hat.
+ *
+ * Der Modus oben ist die Vorgabe, das hier schlägt sie. „anpassen" darf
+ * eine andere Adresse nennen als die automatisch gefundene – das ist
+ * der Fall, in dem nur der Anwender weiss, dass zwei verschieden
+ * geschriebene Namen derselbe Betrieb sind.
+ */
+export type Zeilenwahl = { art: "neu" | "anpassen" | "uebergehen"; zielId?: string };
+
+/** Eine Adresse, die für diese Zeile in Frage kommt. */
+export type Wahlmoeglichkeit = {
+  id: string;
+  name: string;
+  vorname: string | null;
+  plz: string | null;
+  ort: string | null;
+  adress_schluessel: string | null;
+};
+
 export type Befund =
   /** `hinweis`: eine ähnlich heissende Adresse gibt es schon – geprüft wird vom Anwender. */
-  | { art: "neu"; werte: Adresswerte; hinweis?: string }
+  | {
+      art: "neu";
+      werte: Adresswerte;
+      hinweis?: string;
+      /** Bestehende Adressen, an die sich diese Zeile stattdessen hängen könnte. */
+      wahlmoeglich?: Wahlmoeglichkeit[];
+    }
   | {
       art: "aktualisieren";
       werte: Adresswerte;
       treffer: VorhandeneAdresse;
       hinweis?: string;
       unterschiede: Unterschied[];
+      wahlmoeglich?: Wahlmoeglichkeit[];
     }
   | {
       art: "uebersprungen";
@@ -70,6 +109,7 @@ export type Befund =
       treffer?: VorhandeneAdresse;
       /** Auch beim Übergehen sichtbar: Was bliebe ungenutzt liegen? */
       unterschiede?: Unterschied[];
+      wahlmoeglich?: Wahlmoeglichkeit[];
     }
   | { art: "fehler"; grund: string };
 
@@ -451,6 +491,8 @@ export type PlanOptionen = {
    * des abgebenden Systems tragen.
    */
   schluesselSpeichern?: boolean;
+  /** Entscheidungen des Anwenders je Zeilennummer. */
+  wahl?: Record<number, Zeilenwahl>;
 };
 
 export function baueImportplan(
@@ -465,6 +507,7 @@ export function baueImportplan(
 
   // Ist die Schlüsselspalte zugeordnet, ist SIE die Identität – dann
   // dürfen zwei „Muster AG" in 4123 zwei verschiedene Adressen sein.
+  const wahl = optionen.wahl ?? {};
   const schluesselZugeordnet = Boolean(zuordnung.adress_schluessel);
   const nachSchluessel = new Map<string, VorhandeneAdresse>();
   for (const a of vorhandene) {
@@ -608,8 +651,85 @@ export function baueImportplan(
       return;
     }
 
-    if (treffer) {
-      const belegtVon = schonZugeordnet.get(treffer.id);
+    // Wer nur ähnlich heisst, wird nicht automatisch genommen – aber er
+    // wird genannt, damit der Anwender ihn wählen kann.
+    const vglName = vergleichsform(name);
+    const aehnliche = treffer
+      ? []
+      : vorhandene.filter((a) => aehnlicherName(vglName, vergleichsform(a.name)));
+
+    // 3) Was soll mit der Zeile geschehen?
+    //
+    // Der Modus oben ist nur die VORGABE. Entschieden wird je Zeile,
+    // denn ein echter Bestand ist nicht einheitlich: Die eine Adresse
+    // soll angepasst werden, die nächste nicht, und bei der dritten
+    // weiss nur der Anwender, dass „Muster AG" und „Muster Meisterhaft"
+    // derselbe Betrieb sind. Eine einzige Einstellung für alle hiesse,
+    // die Datei von Hand nachzubearbeiten, bis sie zur Einstellung
+    // passt – und genau das soll der Import abnehmen.
+    const gewaehlt = wahl[nummer];
+    let ziel = treffer;
+    let aktion: "neu" | "anpassen" | "uebergehen";
+
+    if (gewaehlt?.art === "uebergehen") {
+      aktion = "uebergehen";
+    } else if (gewaehlt?.art === "anpassen") {
+      const zielGewaehlt = gewaehlt.zielId
+        ? vorhandene.find((a) => a.id === gewaehlt.zielId)
+        : treffer;
+      if (!zielGewaehlt) {
+        fehler++;
+        zeilen.push({
+          nummer,
+          anzeige,
+          befund: {
+            art: "fehler",
+            grund:
+              "Die von Hand gewählte Adresse gibt es nicht mehr – vermutlich wurde sie " +
+              "inzwischen gelöscht. Bitte neu wählen.",
+          },
+        });
+        return;
+      }
+      ziel = zielGewaehlt;
+      aktion = "anpassen";
+    } else if (gewaehlt?.art === "neu") {
+      ziel = undefined;
+      aktion = "neu";
+    } else {
+      aktion = treffer ? (modus === "aktualisieren" ? "anpassen" : "uebergehen") : "neu";
+    }
+
+    if (aktion === "uebergehen") {
+      const unterschiede = ziel ? unterschiedeZu(ziel, werte) : [];
+      uebersprungen++;
+      zeilen.push({
+        nummer,
+        anzeige,
+        befund: {
+          art: "uebersprungen",
+          // Auch beim Übergehen muss dastehen, was liegen bleibt. Sonst
+          // wiegt sich der Anwender in Sicherheit, weil „gibt es
+          // bereits" wie „ist schon richtig" klingt.
+          grund: !ziel
+            ? "Von Hand übergangen."
+            : unterschiede.length > 0
+              ? `Gibt es bereits (Schlüssel ${ziel.adress_schluessel ?? "—"}) – ` +
+                `${unterschiede.length} ${unterschiede.length === 1 ? "Feld weicht" : "Felder weichen"} ab.`
+              : `Gibt es bereits (Schlüssel ${ziel.adress_schluessel ?? "—"}) – identisch.`,
+          treffer: ziel,
+          unterschiede,
+          wahlmoeglich: (ziel ? [ziel] : aehnliche).map(alsWahl),
+        },
+      });
+      return;
+    }
+
+    if (aktion === "anpassen" && ziel) {
+      // Eine bestehende Adresse bekommt höchstens EINE Zeile. Geprüft
+      // wird das erst hier und nicht schon beim Übergehen: Wer nichts
+      // schreibt, nimmt auch niemandem etwas weg.
+      const belegtVon = schonZugeordnet.get(ziel.id);
       if (belegtVon !== undefined) {
         fehler++;
         zeilen.push({
@@ -618,69 +738,51 @@ export function baueImportplan(
           befund: {
             art: "fehler",
             grund:
-              `Passt auf dieselbe bestehende Adresse wie Zeile ${belegtVon} ` +
-              `(${treffer.name}, Schlüssel ${treffer.adress_schluessel ?? "—"}). ` +
+              `Soll dieselbe bestehende Adresse ändern wie Zeile ${belegtVon} ` +
+              `(${ziel.name}, Schlüssel ${ziel.adress_schluessel ?? "—"}). ` +
               "Zweimal dieselbe Adresse zu ändern ginge schief.",
           },
         });
         return;
       }
-      schonZugeordnet.set(treffer.id, nummer);
+      schonZugeordnet.set(ziel.id, nummer);
 
-      const unterschiede = unterschiedeZu(treffer, werte);
-
-      if (modus === "aktualisieren") {
-        if (unterschiede.length === 0) {
-          // Nichts zu tun ist nicht dasselbe wie „geändert". Sonst
-          // zählt die Zusammenfassung 500 Änderungen, von denen keine
-          // eine ist, und der Lauf schreibt 500 Zeilen ohne Wirkung.
-          uebersprungen++;
-          zeilen.push({
-            nummer,
-            anzeige,
-            befund: {
-              art: "uebersprungen",
-              grund: `Gibt es bereits (Schlüssel ${treffer.adress_schluessel ?? "—"}) – identisch.`,
-              treffer,
-              unterschiede,
-            },
-          });
-          return;
-        }
-        aktualisieren++;
-        zeilen.push({
-          nummer,
-          anzeige,
-          befund: { art: "aktualisieren", werte, treffer, unterschiede },
-        });
-      } else {
+      const unterschiede = unterschiedeZu(ziel, werte);
+      if (unterschiede.length === 0) {
+        // Nichts zu tun ist nicht dasselbe wie „geändert". Sonst zählt
+        // die Zusammenfassung 500 Änderungen, von denen keine eine ist.
         uebersprungen++;
         zeilen.push({
           nummer,
           anzeige,
           befund: {
             art: "uebersprungen",
-            // Auch beim Übergehen muss dastehen, was liegen bleibt.
-            // Sonst wiegt sich der Anwender in Sicherheit, weil „gibt
-            // es bereits" wie „ist schon richtig" klingt.
-            grund:
-              unterschiede.length > 0
-                ? `Gibt es bereits (Schlüssel ${treffer.adress_schluessel ?? "—"}) – ` +
-                  `${unterschiede.length} ${unterschiede.length === 1 ? "Feld weicht" : "Felder weichen"} ab.`
-                : `Gibt es bereits (Schlüssel ${treffer.adress_schluessel ?? "—"}) – identisch.`,
-            treffer,
+            grund: `Gibt es bereits (Schlüssel ${ziel.adress_schluessel ?? "—"}) – identisch.`,
+            treffer: ziel,
             unterschiede,
+            wahlmoeglich: [alsWahl(ziel)],
           },
         });
+        return;
       }
+
+      aktualisieren++;
+      zeilen.push({
+        nummer,
+        anzeige,
+        befund: {
+          art: "aktualisieren",
+          werte,
+          treffer: ziel,
+          unterschiede,
+          wahlmoeglich: [ziel, ...aehnliche.filter((a) => a.id !== ziel.id)].map(alsWahl),
+        },
+      });
       return;
     }
 
-    // 3) Kein Treffer – aber heisst etwas Bestehendes ÄHNLICH? Dann
-    //    wird angelegt und der Verdacht daneben geschrieben. Raten wäre
-    //    schlimmer als anlegen; schweigen auch.
-    const vglName = vergleichsform(name);
-    const aehnliche = vorhandene.filter((a) => aehnlicherName(vglName, vergleichsform(a.name)));
+    // 4) Anlegen. Heisst etwas Bestehendes ähnlich, wird es genannt –
+    //    raten wäre schlimmer als anlegen, schweigen auch.
     const hinweis =
       aehnliche.length > 0
         ? `Ähnlich heisst bereits: ${aehnliche
@@ -690,7 +792,11 @@ export function baueImportplan(
         : undefined;
 
     neu++;
-    zeilen.push({ nummer, anzeige, befund: { art: "neu", werte, hinweis } });
+    zeilen.push({
+      nummer,
+      anzeige,
+      befund: { art: "neu", werte, hinweis, wahlmoeglich: aehnliche.map(alsWahl) },
+    });
   });
 
   return { zeilen, neu, aktualisieren, uebersprungen, fehler };

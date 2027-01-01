@@ -4,7 +4,7 @@ import { Fragment, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { DeleteButton } from "@/components/delete-button";
 import type { Importfeld } from "@/lib/import/felder";
-import type { Unterschied } from "@/lib/import/adressen";
+import type { Befund, Unterschied, Wahlmoeglichkeit, Zeilenwahl } from "@/lib/import/adressen";
 import {
   fuehreImportAus,
   leseDatei,
@@ -78,6 +78,8 @@ export function ImportMaske({
   /** Je Zeilennummer die Felder, die BLEIBEN sollen, wie sie sind. */
   const [ausnahmen, setAusnahmen] = useState<Record<number, string[]>>({});
   const [schluesselSpeichern, setSchluesselSpeichern] = useState(false);
+  /** Entscheidung je Zeilennummer, die die Vorgabe oben schlägt. */
+  const [zeilenwahl, setZeilenwahl] = useState<Record<number, Zeilenwahl>>({});
   const [offeneZeile, setOffeneZeile] = useState<number | null>(null);
   const [gewaehlteVorlage, setGewaehlteVorlage] = useState("");
   const [laeuft, starte] = useTransition();
@@ -109,6 +111,7 @@ export function ImportMaske({
     fd.set("dateiname", datei.name);
     fd.set("schluesselSpeichern", String(schluesselSpeichern));
     fd.set("ausnahmen", JSON.stringify(ausnahmen));
+    fd.set("zeilenwahl", JSON.stringify(zeilenwahl));
     return fd;
   }
 
@@ -117,6 +120,7 @@ export function ImportMaske({
     setPlan(null);
     setMeldung(null);
     setAusnahmen({});
+    setZeilenwahl({});
     if (!datei) {
       setGelesen(null);
       setZuordnung({});
@@ -138,6 +142,34 @@ export function ImportMaske({
     if (!fd) return;
     setMeldung(null);
     setOffeneZeile(null);
+    starte(async () => setPlan(await planeImport(fd)));
+  }
+
+  /**
+   * Eine Zeile anders behandeln, als die Vorgabe es täte.
+   *
+   * Danach wird der Plan auf dem SERVER neu gerechnet, nicht im
+   * Browser: Sonst zählte die Zusammenfassung nach anderen Regeln, als
+   * der Lauf danach anwendet – und eine Vorschau, die anders rechnet,
+   * ist keine Vorschau.
+   */
+  function waehleZeile(zeile: number, wahl: Zeilenwahl | null) {
+    const naechste = { ...zeilenwahl };
+    if (wahl) naechste[zeile] = wahl;
+    else delete naechste[zeile];
+    setZeilenwahl(naechste);
+
+    const datei = dateiFeld.current?.files?.[0];
+    if (!datei) {
+      setMeldung("Die Datei ist nicht mehr gewählt – bitte noch einmal auswählen.");
+      return;
+    }
+    const fd = new FormData();
+    fd.set("datei", datei);
+    fd.set("zuordnung", JSON.stringify(zuordnung));
+    fd.set("modus", modus);
+    fd.set("schluesselSpeichern", String(schluesselSpeichern));
+    fd.set("zeilenwahl", JSON.stringify(naechste));
     starte(async () => setPlan(await planeImport(fd)));
   }
 
@@ -341,6 +373,7 @@ export function ImportMaske({
                     setModus("nur_neue");
                     setPlan(null);
                     setAusnahmen({});
+                    setZeilenwahl({});
                   }}
                   className="mt-0.5"
                 />
@@ -360,6 +393,7 @@ export function ImportMaske({
                     setModus("aktualisieren");
                     setPlan(null);
                     setAusnahmen({});
+                    setZeilenwahl({});
                   }}
                   className="mt-0.5"
                 />
@@ -380,6 +414,7 @@ export function ImportMaske({
                       setSchluesselSpeichern(e.target.checked);
                       setPlan(null);
                       setAusnahmen({});
+                      setZeilenwahl({});
                     }}
                     className="mt-0.5"
                   />
@@ -461,6 +496,7 @@ export function ImportMaske({
                                 });
                                 setPlan(null);
                                 setAusnahmen({});
+                                setZeilenwahl({});
                               }}
                               className={`w-full rounded border px-2 py-1 text-sm focus:outline-none focus:ring-2 focus:ring-arcos-steel ${
                                 feld.pflicht && !gewaehlt
@@ -570,6 +606,8 @@ export function ImportMaske({
               plan={plan}
               laeuft={laeuft}
               ausnahmen={ausnahmen}
+              zeilenwahl={zeilenwahl}
+              onZeile={waehleZeile}
               offeneZeile={offeneZeile}
               onOeffnen={setOffeneZeile}
               onFeld={setzeAusnahme}
@@ -677,6 +715,8 @@ function Pruefergebnis({
   plan,
   laeuft,
   ausnahmen,
+  zeilenwahl,
+  onZeile,
   offeneZeile,
   onOeffnen,
   onFeld,
@@ -687,6 +727,8 @@ function Pruefergebnis({
   plan: PlanErgebnis;
   laeuft: boolean;
   ausnahmen: Record<number, string[]>;
+  zeilenwahl: Record<number, Zeilenwahl>;
+  onZeile: (zeile: number, wahl: Zeilenwahl | null) => void;
   offeneZeile: number | null;
   onOeffnen: (zeile: number | null) => void;
   onFeld: (zeile: number, feld: string, uebernehmen: boolean) => void;
@@ -781,11 +823,14 @@ function Pruefergebnis({
                   <tr className={offen ? "bg-blue-50/50" : undefined}>
                     <td className="px-3 py-1.5 text-xs text-gray-400 align-top">{z.nummer}</td>
                     <td className="px-3 py-1.5 align-top">
-                      <span
-                        className={`inline-block rounded px-2 py-0.5 text-xs font-medium ${BEFUND_FARBE[b.art]}`}
-                      >
-                        {BEFUND_WORT[b.art]}
-                      </span>
+                      <Zeilenaktion
+                        nummer={z.nummer}
+                        befund={b}
+                        adressen={plan.adressen}
+                        gewaehlt={zeilenwahl[z.nummer]}
+                        laeuft={laeuft}
+                        onZeile={onZeile}
+                      />
                     </td>
                     <td className="px-3 py-1.5 align-top">
                       <span className="font-medium">{z.anzeige}</span>
@@ -849,6 +894,109 @@ function Pruefergebnis({
         )}
       </div>
     </>
+  );
+}
+
+// Was mit EINER Zeile geschehen soll.
+//
+// Der Modus oben ist die Vorgabe; hier wird sie für die einzelne Zeile
+// umgestossen. Das ist nicht Bequemlichkeit, sondern die Lage: Ein
+// echter Bestand ist nicht einheitlich. Die eine Adresse soll angepasst
+// werden, die nächste nicht, und bei der dritten weiss nur der
+// Anwender, dass zwei verschieden geschriebene Namen derselbe Betrieb
+// sind. Mit einer einzigen Einstellung für alle müsste er die Datei so
+// lange von Hand nachbearbeiten, bis sie zur Einstellung passt – genau
+// das soll der Import abnehmen.
+function Zeilenaktion({
+  nummer,
+  befund,
+  adressen,
+  gewaehlt,
+  laeuft,
+  onZeile,
+}: {
+  nummer: number;
+  befund: Befund;
+  adressen: Wahlmoeglichkeit[];
+  gewaehlt?: Zeilenwahl;
+  laeuft: boolean;
+  onZeile: (zeile: number, wahl: Zeilenwahl | null) => void;
+}) {
+  const etikett = (
+    <span
+      className={`inline-block rounded px-2 py-0.5 text-xs font-medium ${BEFUND_FARBE[befund.art]}`}
+    >
+      {BEFUND_WORT[befund.art]}
+    </span>
+  );
+
+  // Eine fehlerhafte Zeile ist nichts zu entscheiden, sondern etwas zu
+  // korrigieren – in der Datei.
+  if (befund.art === "fehler") return etikett;
+
+  const vorgeschlagen = "wahlmoeglich" in befund ? (befund.wahlmoeglich ?? []) : [];
+  // Die vorgeschlagenen zuerst, danach der ganze Bestand: Meistens ist
+  // die richtige dabei, manchmal eben nicht.
+  const weitere = adressen.filter((a) => !vorgeschlagen.some((v) => v.id === a.id));
+  const zielJetzt =
+    gewaehlt?.art === "anpassen"
+      ? (gewaehlt.zielId ?? ("treffer" in befund ? befund.treffer?.id : undefined))
+      : "treffer" in befund && befund.treffer
+        ? befund.treffer.id
+        : undefined;
+
+  const wert =
+    befund.art === "aktualisieren"
+      ? `anpassen:${zielJetzt ?? ""}`
+      : gewaehlt?.art === "anpassen"
+        ? `anpassen:${gewaehlt.zielId ?? ""}`
+        : befund.art === "neu"
+          ? "neu"
+          : "uebergehen";
+
+  function beschrifte(a: Wahlmoeglichkeit) {
+    const teile = [a.vorname, a.name].filter(Boolean).join(" ");
+    const ort = [a.plz, a.ort].filter(Boolean).join(" ");
+    return `anpassen: ${teile}${ort ? `, ${ort}` : ""} (${a.adress_schluessel ?? "—"})`;
+  }
+
+  return (
+    <div className="space-y-1">
+      {etikett}
+      <select
+        aria-label={`Was mit Zeile ${nummer} geschehen soll`}
+        value={wert}
+        disabled={laeuft}
+        onChange={(e) => {
+          const v = e.target.value;
+          if (v === "neu") onZeile(nummer, { art: "neu" });
+          else if (v === "uebergehen") onZeile(nummer, { art: "uebergehen" });
+          else onZeile(nummer, { art: "anpassen", zielId: v.slice("anpassen:".length) || undefined });
+        }}
+        className="block w-full max-w-[13rem] rounded border border-gray-300 px-1.5 py-1 text-xs focus:outline-none focus:ring-2 focus:ring-arcos-steel"
+      >
+        <option value="neu">neu anlegen</option>
+        <option value="uebergehen">übergehen</option>
+        {vorgeschlagen.length > 0 && (
+          <optgroup label="Vorgeschlagen">
+            {vorgeschlagen.map((a) => (
+              <option key={a.id} value={`anpassen:${a.id}`}>
+                {beschrifte(a)}
+              </option>
+            ))}
+          </optgroup>
+        )}
+        {weitere.length > 0 && (
+          <optgroup label="Alle Adressen">
+            {weitere.map((a) => (
+              <option key={a.id} value={`anpassen:${a.id}`}>
+                {beschrifte(a)}
+              </option>
+            ))}
+          </optgroup>
+        )}
+      </select>
+    </div>
   );
 }
 

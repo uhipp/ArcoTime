@@ -875,7 +875,21 @@ Auch im Modus „Übergehen" steht die Zahl der Abweichungen da. „Gibt es bere
 
 Und eine Adresse, die in allen Feldern identisch ist, wird übergangen statt geändert. Sonst zählte die Zusammenfassung fünfhundert Änderungen, von denen keine eine ist, und der Lauf schriebe fünfhundert Zeilen ohne Wirkung.
 
-### 16.9 Prüfen, bevor geschrieben wird
+### 16.9 Der Modus ist die Vorgabe, nicht die Entscheidung
+
+Die erste Fassung kannte nur einen Schalter für die ganze Datei: übergehen oder aktualisieren. Der erste Lauf mit echten Daten hat gezeigt, dass das zu grob ist.
+
+Von zwei Sorten Zeilen war keine mit einer Einstellung zu bedienen. Die einen hatte ArcoTime als „ähnlich" erkannt und wollte sie anlegen — richtig wäre gewesen, die bestehende Adresse anzupassen, aber das konnte nur der Anwender wissen. Die anderen waren erkannt, standen auf „übergehen", und es war kein Weg da, gerade diese eine doch zu übernehmen, ohne den Schalter für alle umzulegen.
+
+Darum steht die Entscheidung jetzt **je Zeile**: eine Auswahlliste mit *neu anlegen*, *übergehen* und *anpassen* — und bei *anpassen* die Frage, **welche** bestehende Adresse gemeint ist. Zuerst die vorgeschlagenen (die automatisch gefundene, dann die ähnlich heissenden), darunter der ganze Bestand, denn manchmal ist die richtige nicht unter den Vorschlägen.
+
+Der Grund ist nicht Bequemlichkeit, sondern die Lage: **Ein echter Bestand ist nicht einheitlich.** Mit einer einzigen Einstellung für alle müsste der Anwender die Datei so lange von Hand nachbearbeiten, bis sie zur Einstellung passt — und genau das soll der Import abnehmen.
+
+Nach jeder solchen Entscheidung wird der Plan **auf dem Server** neu gerechnet, nicht im Browser. Das kostet eine Anfrage, hält aber die Regel dieses Kapitels ein: Derselbe Code baut die Vorschau und führt den Import aus. Eine Zusammenfassung, die der Browser selbst zusammenzählt, wäre ein zweites Programm mit demselben Namen.
+
+Zwei Dinge sichert der Plan dabei ab, beide in der Vorschau sichtbar: Eine bestehende Adresse bekommt höchstens **eine** Zeile — eine zweite, die dieselbe ändern soll, ist ein Fehler mit Angabe der ersten. Und eine von Hand gewählte Adresse, die es nicht mehr gibt, wird gemeldet statt stillschweigend angelegt.
+
+### 16.10 Prüfen, bevor geschrieben wird
 
 Der Knopf **Import prüfen** zeigt Zeile für Zeile, was passieren würde, ohne etwas zu ändern: neu, zu ändern, übergangen, fehlerhaft — Fehler und Änderungen zuoberst, denn wer 500 Zeilen importiert, schaut nicht die ganze Liste durch, sondern das, was auffällt.
 
@@ -883,13 +897,13 @@ Derselbe Code baut die Vorschau und führt den Import aus. Eine Vorschau, die an
 
 Fehlerhafte Zeilen werden übergangen, der Rest läuft durch. Eine Zeile ohne Namen geht nicht; Text in einem Zahlenfeld auch nicht. Letzteres hat beim Prüfen der eigenen Arbeit einen Fehler zutage gefördert, der die Sorte Fehler ist, um die es in diesem Projekt immer wieder geht: Aus „bar" wurde durch das Entfernen aller Nicht-Ziffern ein leerer String, und `Number("")` ist **0**. Die Zahlungsfrist hätte auf null Tagen gestanden, ohne dass jemand etwas merkt.
 
-### 16.10 Der Rückweg
+### 16.11 Der Rückweg
 
 Jeder Lauf wird protokolliert — wer, wann, welche Datei, wie viele Adressen — **samt der Werte von vorher**. Dasselbe Muster wie bei der Datenpflege (Kapitel 14), aus demselben Grund: Geschützt wird nicht über Einwilligung, sondern über Rückholbarkeit. Ein Anwender kann nicht beurteilen, ob eine Zuordnung für seine 800 Adressen passt; seine Zustimmung ist schwacher Schutz, ein „rückgängig" ist echter.
 
 Rückgängig heisst: Angelegte Adressen werden gelöscht, geänderte zurückgeschrieben. Eine Ausnahme bleibt stehen — Adressen, an denen inzwischen ein Auftrag, eine Anfrage oder ein Dokument hängt. Sie zu löschen hiesse, diese Arbeit mitzulöschen. ArcoTime nennt danach die Zahl.
 
-### 16.11 Grenzen
+### 16.12 Grenzen
 
 Höchstens 10 MB je Datei und 10 000 Zeilen auf einmal. Grössere Bestände laufen in mehreren Dateien — schon Angelegtes wird beim zweiten Durchgang übergangen. Eine alte .xls-Datei wird nicht gelesen; die Meldung sagt, dass Excel sie über „Speichern unter" umwandelt.
 

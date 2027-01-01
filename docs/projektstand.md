@@ -437,6 +437,26 @@ der mitgebrachte Adress-Schlüssel nur zum **Wiedererkennen** dient,
 ohne gespeichert zu werden — das ist der Fall, wenn in der Buchhaltung
 die ArcoTime-Nummer als Fremdreferenz steht.
 
+**Der zweite Lauf mit echten Daten zeigte dann die Grenze des
+Entwurfs.** Ein Schalter für die ganze Datei ist zu grob. Zwei Sorten
+Zeilen waren damit nicht zu bedienen: die als „ähnlich" erkannten, die
+ArcoTime anlegen wollte, obwohl die bestehende anzupassen wäre — und
+die erkannten, die auf „übergehen" standen, ohne dass sich gerade diese
+eine doch übernehmen liess.
+
+Die Entscheidung steht deshalb jetzt **je Zeile**: eine Auswahlliste mit
+*neu anlegen*, *übergehen*, *anpassen* — und bei *anpassen* die Frage,
+welche bestehende Adresse gemeint ist (erst die vorgeschlagenen, dann
+der ganze Bestand). Der Plan wird danach auf dem Server neu gerechnet,
+nicht im Browser: Eine Zusammenfassung, die der Browser selbst
+zusammenzählt, wäre ein zweites Programm mit demselben Namen.
+
+Der Satz, der dahintersteht und über diesen Import hinausgeht: **Ein
+echter Bestand ist nicht einheitlich.** Eine Einstellung für alle
+zwingt den Anwender, die Datei so lange nachzubearbeiten, bis sie zur
+Einstellung passt — also genau die Arbeit zu tun, die das Werkzeug
+abnehmen sollte.
+
 Die Lehre ist dieselbe wie im August: **Am Gerät prüfen, nicht am
 Schreibtisch.** Die nachgebaute Testdatei war sauber — und genau
 deshalb fand sie keinen dieser Fehler. Echte Stammdaten sind lückenhaft

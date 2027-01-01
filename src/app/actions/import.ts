@@ -10,12 +10,15 @@ import { ImportFehler, leseImportdatei, type Importdatei } from "@/lib/import/da
 import { ZIELE, schlageZuordnungVor } from "@/lib/import/felder";
 import {
   ADRESS_SPALTEN,
+  alsWahl,
   baueImportplan,
   ladeVorhandeneAdressen,
   pruefeZuordnung,
   type Adresswerte,
   type GeplanteZeile,
   type Modus,
+  type Wahlmoeglichkeit,
+  type Zeilenwahl,
 } from "@/lib/import/adressen";
 
 // Der Datenimport in drei Schritten: Datei lesen, Plan zeigen, ausführen.
@@ -57,8 +60,18 @@ export type PlanErgebnis =
       fehler: number;
       zeilen: GeplanteZeile[];
       weitere: number;
+      /**
+       * Alle bestehenden Adressen – damit der Anwender eine Zeile auch
+       * an eine hängen kann, die ArcoTime nicht von selbst vorschlägt.
+       * Bei sehr vielen bleibt die Liste weg; dann stehen nur die
+       * ähnlich heissenden zur Wahl.
+       */
+      adressen: Wahlmoeglichkeit[];
     }
   | { ok: false; fehler: string };
+
+/** Ab so vielen Adressen wird die Auswahlliste unbrauchbar statt hilfreich. */
+const HOECHSTENS_ZUR_WAHL = 2000;
 
 async function nurAdmin() {
   const profil = await getCurrentProfile();
@@ -82,7 +95,36 @@ function zuordnungAus(formData: FormData): Record<string, string> {
 }
 
 function optionenAus(formData: FormData) {
-  return { schluesselSpeichern: formData.get("schluesselSpeichern") === "true" };
+  return {
+    schluesselSpeichern: formData.get("schluesselSpeichern") === "true",
+    wahl: wahlAus(formData),
+  };
+}
+
+/**
+ * Was der Anwender je Zeile entschieden hat. Derselbe Bezug wie bei den
+ * abgewählten Feldern: die Zeilennummer in der Datei.
+ */
+function wahlAus(formData: FormData): Record<number, Zeilenwahl> {
+  const karte: Record<number, Zeilenwahl> = {};
+  try {
+    const roh = JSON.parse(String(formData.get("zeilenwahl") ?? "{}"));
+    if (!roh || typeof roh !== "object") return karte;
+    for (const [zeile, wert] of Object.entries(roh as Record<string, unknown>)) {
+      const nummer = Number(zeile);
+      if (!Number.isFinite(nummer) || !wert || typeof wert !== "object") continue;
+      const w = wert as { art?: unknown; zielId?: unknown };
+      if (w.art !== "neu" && w.art !== "anpassen" && w.art !== "uebergehen") continue;
+      karte[nummer] = {
+        art: w.art,
+        zielId: typeof w.zielId === "string" ? w.zielId : undefined,
+      };
+    }
+  } catch {
+    // Unbrauchbare Auswahl heisst: keine Auswahl. Lieber die Vorgabe
+    // als stillschweigend etwas anderes als in der Vorschau stand.
+  }
+  return karte;
 }
 
 /**
@@ -193,6 +235,10 @@ export async function planeImport(formData: FormData): Promise<PlanErgebnis> {
       fehler: plan.fehler,
       zeilen: sortiert.slice(0, ZEILEN_IN_DER_VORSCHAU),
       weitere: Math.max(0, sortiert.length - ZEILEN_IN_DER_VORSCHAU),
+      adressen:
+        vorhandene.length <= HOECHSTENS_ZUR_WAHL
+          ? vorhandene.map(alsWahl).sort((x, y) => x.name.localeCompare(y.name, "de-CH"))
+          : [],
     };
   } catch (e) {
     return { ok: false, fehler: e instanceof Error ? e.message : String(e) };

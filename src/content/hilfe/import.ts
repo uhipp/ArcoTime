@@ -61,21 +61,27 @@ Ihr entscheidet, was mit einer erkannten Adresse geschieht:
 * **Übergehen** (Vorgabe): Nur anlegen, was fehlt. Nichts Bestehendes wird angefasst.
 * **Aktualisieren**: Die Werte aus der Datei werden übernommen – aber nur dort, wo die Datei etwas stehen hat. Eine leere Spalte löscht nichts.
 
+Das ist nur die **Vorgabe**. In der Prüfung steht bei jeder Zeile eine Auswahlliste, mit der ihr für genau diese Zeile etwas anderes bestimmt: *neu anlegen*, *übergehen* oder *anpassen* – und bei *anpassen* auch, **welche** bestehende Adresse gemeint ist. Das braucht es, weil ein echter Bestand nicht einheitlich ist: Die eine Adresse soll angepasst werden, die nächste nicht, und bei der dritten wisst nur ihr, dass zwei verschieden geschriebene Namen derselbe Betrieb sind.
+
+Nach jeder Änderung rechnet ArcoTime die Vorschau neu, und die Zahlen oben stimmen sofort.
+
 ### Unterschiede sehen und entscheiden
 
 Passt eine Zeile auf eine bestehende Adresse, steht in der Vorschau, **wie viele Felder abweichen**. Ein Klick darauf klappt die Gegenüberstellung auf: je Feld nebeneinander, was in ArcoTime steht und was in der Datei – und daneben die Wahl, was gelten soll.
 
 Vorbelegt ist immer **die Datei**: Wer eine geprüfte Adressliste einliest, will sie übernehmen, sonst hätte er sie nicht eingelesen. Aber jede einzelne Abweichung lässt sich auf **behalten** stellen, und zwei Knöpfe schalten eine ganze Adresse auf einmal um. Der durchgestrichene Wert ist der, der verschwindet.
 
-Im Modus *Übergehen* ist die Gegenüberstellung reine Ansicht – sie zeigt, was liegen bliebe. Auch dort steht die Zahl der Abweichungen in der Bemerkung, damit "gibt es bereits" nicht mit "ist schon richtig" verwechselt wird.
+Steht eine Zeile auf *übergehen*, ist die Gegenüberstellung reine Ansicht – sie zeigt, was liegen bliebe. Auch dort steht die Zahl der Abweichungen in der Bemerkung, damit "gibt es bereits" nicht mit "ist schon richtig" verwechselt wird. Wollt ihr die Zeile doch übernehmen, stellt ihr sie in der Auswahlliste auf *anpassen*; dann werden die Felder wählbar.
 
 Ist eine gefundene Adresse in allen Feldern identisch, wird sie übergangen statt geändert. Eine Änderung ohne Änderung ist keine.
 
 ### Wenn der Name nicht genau stimmt
 
-Heisst eine Adresse in eurer Datei anders als in ArcoTime – „Muster AG" hier, „Muster Meisterhaft" dort –, kann ArcoTime nicht raten. Es schweigt aber auch nicht: Die Zeile wird als **neu** geführt und trägt in der Vorschau den Hinweis *„Ähnlich heisst bereits: …"* mit dem Adress-Schlüssel der bestehenden. Ihr entscheidet dann, ob ihr den Namen in der Datei angleicht oder die Adresse wirklich ein zweites Mal wollt.
+Heisst eine Adresse in eurer Datei anders als in ArcoTime – „Muster AG" hier, „Muster Meisterhaft" dort –, kann ArcoTime nicht raten. Es schweigt aber auch nicht: Die Zeile wird als **neu** geführt und trägt in der Vorschau den Hinweis *„Ähnlich heisst bereits: …"* mit dem Adress-Schlüssel der bestehenden.
 
-**Zwei Zeilen können nie dieselbe bestehende Adresse treffen.** Passt eine zweite Zeile auf dieselbe Adresse wie eine frühere, ist das ein Fehler mit Angabe der anderen Zeile – sonst würde die zweite die erste überschreiben.
+In der Auswahlliste daneben steht die ähnlich heissende Adresse dann ganz oben unter **Vorgeschlagen**. Ein Klick darauf, und die Zeile wird nicht mehr angelegt, sondern passt die bestehende an – samt Gegenüberstellung aller Felder. Ist die richtige Adresse nicht unter den Vorschlägen, findet ihr darunter unter **Alle Adressen** den ganzen Bestand.
+
+**Zwei Zeilen können nie dieselbe bestehende Adresse ändern.** Wählt ihr für eine zweite Zeile dieselbe Adresse wie für eine frühere, ist das ein Fehler mit Angabe der anderen Zeile – sonst würde die zweite die erste überschreiben.
 
 **Doppelte Zeilen in der Datei** werden von selbst zusammengefasst. Das ist der Normalfall bei Exporten aus einer Buchhaltung: Dort steht je Auftrag eine Zeile, dieselbe Adresse also vier- und fünfmal. Angelegt wird sie einmal.
 

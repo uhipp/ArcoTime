@@ -67,6 +67,14 @@
       {
         "typ": "verbessert",
         "text": "Die Auswahllisten der Feldzuordnung haben jetzt eine Beschriftung, die ein Vorleseprogramm findet – vorher waren es zwanzig namenlose Listen untereinander."
+      },
+      {
+        "typ": "neu",
+        "text": "**Jede Zeile einzeln entscheiden.** In der Prüfung steht bei jeder Zeile eine Auswahlliste: neu anlegen, übergehen oder anpassen – und bei „anpassen“ auch, welche bestehende Adresse gemeint ist. Die Einstellung oben ist nur noch die Vorgabe. Ein echter Bestand ist nicht einheitlich: Die eine Adresse soll angepasst werden, die nächste nicht."
+      },
+      {
+        "typ": "neu",
+        "text": "**Eine ähnlich heissende Adresse lässt sich direkt zuweisen.** Steht in der Bemerkung „Ähnlich heisst bereits: …“, findet ihr diese Adresse in der Auswahlliste ganz oben unter „Vorgeschlagen“ – ein Klick, und die Zeile passt sie an, statt ein Doppel anzulegen. Ist die richtige nicht dabei, steht darunter der ganze Adressbestand."
       }
     ]
   },
