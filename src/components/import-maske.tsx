@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
 import { DeleteButton } from "@/components/delete-button";
 import type { Importfeld } from "@/lib/import/felder";
 import {
@@ -71,7 +72,11 @@ export function ImportMaske({
   const [modus, setModus] = useState<"nur_neue" | "aktualisieren">("nur_neue");
   const [plan, setPlan] = useState<PlanErgebnis | null>(null);
   const [meldung, setMeldung] = useState<string | null>(null);
+  const [erfolg, setErfolg] = useState<string | null>(null);
+  const [vorlagenName, setVorlagenName] = useState("");
+  const [gewaehlteVorlage, setGewaehlteVorlage] = useState("");
   const [laeuft, starte] = useTransition();
+  const router = useRouter();
 
   const spalten = gelesen?.ok ? gelesen.spalten : [];
 
@@ -138,6 +143,42 @@ export function ImportMaske({
     });
   }
 
+  function vorlageSpeichern() {
+    const fd = new FormData();
+    fd.set("name", vorlagenName);
+    fd.set("zuordnung", JSON.stringify(zuordnung));
+    setMeldung(null);
+    setErfolg(null);
+    starte(async () => {
+      const ergebnis = await speichereVorlage(fd);
+      if (ergebnis.ok) {
+        setErfolg(ergebnis.meldung);
+        setVorlagenName("");
+        // Nur die Liste der Vorlagen neu holen. Die gewählte Datei bleibt
+        // im Dateifeld stehen – ein Neuladen würde sie verlieren.
+        router.refresh();
+      } else {
+        setMeldung(ergebnis.fehler);
+      }
+    });
+  }
+
+  function vorlageLoeschen(v: Vorlage) {
+    if (!confirm(`Vorlage „${v.name}“ löschen?`)) return;
+    setMeldung(null);
+    setErfolg(null);
+    starte(async () => {
+      const ergebnis = await loescheVorlage(v.id);
+      if (ergebnis.ok) {
+        setErfolg(ergebnis.meldung);
+        if (gewaehlteVorlage === v.id) setGewaehlteVorlage("");
+        router.refresh();
+      } else {
+        setMeldung(ergebnis.fehler);
+      }
+    });
+  }
+
   const zugeordnet = Object.keys(zuordnung).length;
   const darfPruefen = Boolean(gelesen?.ok) && Boolean(zuordnung.name) && !laeuft;
 
@@ -155,6 +196,11 @@ export function ImportMaske({
       {(meldung || fehler || (gelesen && !gelesen.ok)) && (
         <div className="shrink-0 mx-4 mb-3 rounded bg-red-50 text-red-700 text-sm px-3 py-2">
           {meldung ?? (gelesen && !gelesen.ok ? gelesen.fehler : fehler)}
+        </div>
+      )}
+      {erfolg && (
+        <div className="shrink-0 mx-4 mb-3 rounded bg-green-50 text-green-800 text-sm px-3 py-2">
+          {erfolg}
         </div>
       )}
 
@@ -214,8 +260,9 @@ export function ImportMaske({
                 <div className="flex items-center gap-2">
                   <select
                     id="vorlage"
-                    defaultValue=""
+                    value={gewaehlteVorlage}
                     onChange={(e) => {
+                      setGewaehlteVorlage(e.target.value);
                       const v = vorlagen.find((x) => x.id === e.target.value);
                       if (v) {
                         setZuordnung(v.zuordnung);
@@ -231,20 +278,22 @@ export function ImportMaske({
                       </option>
                     ))}
                   </select>
+                  {/* Nur zur gewählten Vorlage. Eine Liste aller Namen
+                      neben der Auswahlliste, die dieselben Namen führt,
+                      sagt nichts Zweites. */}
+                  {gewaehlteVorlage && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const v = vorlagen.find((x) => x.id === gewaehlteVorlage);
+                        if (v) vorlageLoeschen(v);
+                      }}
+                      className="text-xs text-gray-400 hover:text-red-600 whitespace-nowrap"
+                    >
+                      entfernen
+                    </button>
+                  )}
                 </div>
-                <ul className="mt-2 space-y-1">
-                  {vorlagen.map((v) => (
-                    <li key={v.id} className="flex items-center justify-between text-xs text-gray-500">
-                      <span>{v.name}</span>
-                      <DeleteButton
-                        action={loescheVorlage.bind(null, v.id)}
-                        label="entfernen"
-                        confirmText={`Vorlage „${v.name}“ löschen?`}
-                        leise
-                      />
-                    </li>
-                  ))}
-                </ul>
               </div>
             )}
 
@@ -381,28 +430,28 @@ export function ImportMaske({
                   </button>
                 </div>
 
-                {/* Eigenes Formular, weil es eine eigene Aktion ist – und
-                    bewusst NICHT in einem anderen Formular verschachtelt. */}
-                <form action={speichereVorlage} className="mt-4 border-t pt-3">
-                  <input type="hidden" name="zuordnung" value={JSON.stringify(zuordnung)} />
+                <div className="mt-4 border-t pt-3">
                   <label className="block text-xs text-gray-500 mb-1" htmlFor="vorlagenname">
                     Diese Zuordnung für das nächste Mal merken
                   </label>
                   <div className="flex gap-2">
                     <input
                       id="vorlagenname"
-                      name="name"
+                      value={vorlagenName}
+                      onChange={(e) => setVorlagenName(e.target.value)}
                       placeholder="z.B. Comatic Adressen"
                       className="flex-1 rounded border border-gray-300 px-2 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-arcos-steel"
                     />
                     <button
-                      type="submit"
-                      className="rounded border px-3 py-1.5 text-sm hover:bg-gray-50"
+                      type="button"
+                      onClick={vorlageSpeichern}
+                      disabled={laeuft || vorlagenName.trim() === ""}
+                      className="rounded border px-3 py-1.5 text-sm hover:bg-gray-50 disabled:opacity-60 disabled:cursor-not-allowed"
                     >
                       Vorlage speichern
                     </button>
                   </div>
-                </form>
+                </div>
               </>
             )}
           </section>
@@ -627,11 +676,16 @@ function Pruefergebnis({
             {plan.zeilen.map((z) => {
               const b = z.befund;
               const werte = "werte" in b ? b.werte : null;
+              // Erst innerhalb der Zeile verbinden, dann die Teile mit
+              // Komma. Sonst steht bei einer Adresse ohne Strasse ein
+              // Komma am Anfang: „, 6003 Luzern".
               const ort = werte
-                ? [werte.strasse, werte.hausnummer].filter(Boolean).join(" ") +
-                  (werte.plz || werte.ort
-                    ? `, ${[werte.plz, werte.ort].filter(Boolean).join(" ")}`
-                    : "")
+                ? [
+                    [werte.strasse, werte.hausnummer].filter(Boolean).join(" "),
+                    [werte.plz, werte.ort].filter(Boolean).join(" "),
+                  ]
+                    .filter(Boolean)
+                    .join(", ")
                 : "";
               return (
                 <tr key={z.nummer}>

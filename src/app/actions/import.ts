@@ -401,45 +401,52 @@ export async function widerrufeImportLauf(id: string) {
 // Vorlagen
 // ---------------------------------------------------------------------
 
-export async function speichereVorlage(formData: FormData) {
-  await nurAdmin();
-  const name = String(formData.get("name") ?? "").trim();
-  if (!name) {
-    redirect(`/import?error=${encodeURIComponent("Bitte der Vorlage einen Namen geben.")}`);
+// Beide Vorlagen-Aktionen leiten BEWUSST nicht weiter, sondern geben ein
+// Ergebnis zurück. Eine Weiterleitung lädt die Seite neu, und damit wäre
+// die gewählte Datei aus dem Dateifeld verschwunden – ein Browser kann
+// sie aus Sicherheitsgründen nicht wieder hineinsetzen. Die natürliche
+// Reihenfolge ist aber: Datei wählen, zuordnen, Zuordnung merken,
+// importieren. Wer dafür die Datei zweimal suchen muss, merkt sich die
+// Zuordnung beim nächsten Mal nicht mehr.
+export type VorlagenErgebnis = { ok: true; meldung: string } | { ok: false; fehler: string };
+
+export async function speichereVorlage(formData: FormData): Promise<VorlagenErgebnis> {
+  try {
+    await nurAdmin();
+    const name = String(formData.get("name") ?? "").trim();
+    if (!name) return { ok: false, fehler: "Bitte der Vorlage einen Namen geben." };
+
+    const zuordnung = zuordnungAus(formData);
+    if (Object.keys(zuordnung).length === 0) {
+      return { ok: false, fehler: "Die Vorlage wäre leer – bitte zuerst Felder zuordnen." };
+    }
+
+    const supabase = await createClient();
+    const { error } = await supabase
+      .from("import_vorlagen")
+      .upsert(
+        { ziel: "adressen", name, zuordnung },
+        { onConflict: "organisation_id,ziel,name" }
+      );
+
+    if (error) return { ok: false, fehler: error.message };
+
+    revalidatePath("/import");
+    return { ok: true, meldung: `Vorlage „${name}“ gespeichert.` };
+  } catch (e) {
+    return { ok: false, fehler: e instanceof Error ? e.message : String(e) };
   }
-
-  const zuordnung = zuordnungAus(formData);
-  if (Object.keys(zuordnung).length === 0) {
-    redirect(
-      `/import?error=${encodeURIComponent(
-        "Die Vorlage wäre leer – bitte zuerst Felder zuordnen."
-      )}`
-    );
-  }
-
-  const supabase = await createClient();
-  const { error } = await supabase
-    .from("import_vorlagen")
-    .upsert(
-      { ziel: "adressen", name, zuordnung },
-      { onConflict: "organisation_id,ziel,name" }
-    );
-
-  if (error) {
-    redirect(`/import?error=${encodeURIComponent(error.message)}`);
-  }
-
-  revalidatePath("/import");
-  redirect(mitErfolg("/import", `Vorlage „${name}“ gespeichert.`));
 }
 
-export async function loescheVorlage(id: string) {
-  await nurAdmin();
-  const supabase = await createClient();
-  const { error } = await supabase.from("import_vorlagen").delete().eq("id", id);
-  if (error) {
-    redirect(`/import?error=${encodeURIComponent(error.message)}`);
+export async function loescheVorlage(id: string): Promise<VorlagenErgebnis> {
+  try {
+    await nurAdmin();
+    const supabase = await createClient();
+    const { error } = await supabase.from("import_vorlagen").delete().eq("id", id);
+    if (error) return { ok: false, fehler: error.message };
+    revalidatePath("/import");
+    return { ok: true, meldung: "Vorlage gelöscht." };
+  } catch (e) {
+    return { ok: false, fehler: e instanceof Error ? e.message : String(e) };
   }
-  revalidatePath("/import");
-  redirect(mitErfolg("/import", "Vorlage gelöscht."));
 }
