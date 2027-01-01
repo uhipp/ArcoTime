@@ -920,3 +920,29 @@ Höchstens 10 MB je Datei und 10 000 Zeilen auf einmal. Grössere Bestände lauf
 Die Datei wird bei jedem Schritt neu hochgeladen und neu gelesen. Das sieht nach doppelter Arbeit aus, ist aber der einzige Weg, der nicht still falsch wird: Würden die zerlegten Zeilen zwischen Browser und Server hin- und hergeschickt, hinge die Richtigkeit des Imports an Daten, die im Browser lagen — und die Obergrenze für die Dateigrösse wäre plötzlich die Obergrenze für eine Server-Aktion.
 
 Importziel ist heute die **Adresse**. Das Gerüst — Datei, Zuordnung, Vorlage, Vorschau, Lauf mit Rückweg — ist zielunabhängig gebaut; ein weiteres Ziel braucht eine Feldliste und seine Prüfungen, nicht eine zweite Maske.
+
+---
+
+## 17. Listen, aus denen man etwas machen kann
+
+### 17.1 Filter je Spalte: alle, mit, ohne
+
+Die Frage aus dem Betrieb lautet nicht „gib mir alle mit `email ILIKE '%@%'`", sondern „wen können wir anschreiben und wen nicht". Der Filter hat deshalb genau drei Zustände je Spalte — **alle**, **nur mit**, **nur ohne** — und keine Abfragesprache. Das beantwortet die gestellte Frage, und es gibt keine Eingabe, die man falsch machen kann.
+
+Gefiltert wird in der **Datenbank**, nicht in der geladenen Liste. Der Unterschied ist nicht Geschwindigkeit, sondern Richtigkeit: Die Liste lädt höchstens 2000 Zeilen (Kapitel 16 der Projektstandsnotizen), ein Filter über das Geladene fände also nur die Lücken unter den ersten 2000 — und behauptete, das seien alle.
+
+Damit das geht, nennt eine Listenspalte jetzt das **eine** Datenbankfeld, aus dem sie liest (`feld`), und dessen Art (`feldTyp`). Die Art ist nicht Zierde: „Ohne Wert" heisst bei Text *null oder leerer String*, bei einer Zahl *null oder 0* — und `<> ''` auf einer Zahlenspalte weist Postgres rundheraus ab. Gefunden wurde das beim Prüfen gegen die Datenbank, bevor es jemand in der Maske fand. Eine Spalte ohne `feld` — „Name" entsteht aus Vorname und Name — ist schlicht nicht filterbar, und das Fenster bietet sie nicht an.
+
+Ein gesetzter Filter steht **über** der Liste, mit Anzahl und einem Link, der ihn entfernt. Eine gefilterte Liste, die aussieht wie die ganze, ist die Sorte Irrtum, die man erst im Serienbrief bemerkt.
+
+### 17.2 Der Excel-Export
+
+Zwei Entscheidungen, die man der Datei nicht ansieht:
+
+**Exportiert werden die sichtbaren Spalten, nicht alle.** Wer die Liste für einen Zweck eingerichtet hat, will genau diese Datei — sonst müsste er in Excel wieder Spalten löschen, und die Einrichtung der Liste wäre umsonst gewesen. Welche sichtbar sind, liest der Export selbst aus der Spaltenwahl der angemeldeten Person; es steht nicht in der Adresse, weil es zur Person gehört und nicht zum Link.
+
+**Exportiert wird alles, was die Filter treffen — nicht nur die 2000 Zeilen der Anzeige.** Eine Anzeige darf abschneiden, solange sie es sagt. Eine Datei darf es nicht: Sie wird weitergereicht, und niemand sieht ihr an, dass ein Teil fehlt.
+
+Die Zellen kommen aus `text` bzw. `wert` der Spalte, nie aus `zelle` — dort steht ein Link oder ein Abzeichen, und davon bleibt in einer Excel-Zelle nichts Brauchbares. Wo beides auseinanderfällt, sagt es die Spalte: Die Strasse nimmt im Export die Hausnummer mit (eine Adressliste ohne Nummer taugt nicht für einen Serienbrief), der Rabatt gibt die blanke Zahl statt „12 %" (mit Text lässt sich nicht rechnen).
+
+Der Spaltenkatalog liegt dafür in einer eigenen Datei, die Liste UND Export benutzen. Zwei Kataloge wären zwei Wahrheiten, und die Spalte, die im Export fehlt, fällt erst auf, wenn jemand die Datei öffnet. Aus demselben Grund bauen beide ihre Abfrage über dieselbe Funktion: Zwei Abfragen, die fast gleich aussehen, driften auseinander — man setzt einen Filter auf der Seite und vergisst ihn im Export, und dann steht in der Datei etwas anderes als auf dem Bildschirm, ohne dass es auffällt, weil beides für sich plausibel ist.

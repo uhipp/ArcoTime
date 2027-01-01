@@ -5,15 +5,12 @@ import type { Kunde } from "@/lib/types";
 import { ListenTabelle } from "@/components/listen-tabelle";
 import { SpaltenWahl } from "@/components/spalten-wahl";
 import { speichereSpaltenwahl } from "@/app/actions/spaltenwahl";
-import { sichtbareSpalten, sortiere, type Spalte } from "@/lib/listen-spalten";
+import { sichtbareSpalten, sortiere, filterText } from "@/lib/listen-spalten";
+import { KUNDEN_SPALTEN } from "@/lib/kunden-spalten";
+import { baueKundenabfrage, filterbareSpalten, kundenfilterAus } from "@/lib/kunden-abfrage";
+import { SpaltenFilter } from "@/components/spalten-filter";
 import { begriff, getBegriffe, neuLabel } from "@/lib/begriffe";
 
-// Spaltenkatalog der Kundenliste.
-//
-// Er bietet mehr an, als die Liste ungefragt zeigt: Telefon und Adresse
-// braucht die Disposition täglich, in der Buchhaltung stehen sie nur im
-// Weg. Was "aus" trägt, ist zunächst ausgeblendet und lässt sich über
-// "Spalten" dazuholen.
 /**
  * Wie viele Zeilen diese Liste höchstens lädt.
  *
@@ -30,92 +27,7 @@ import { begriff, getBegriffe, neuLabel } from "@/lib/begriffe";
  */
 const HOECHSTENS = 2000;
 
-const SPALTEN: Spalte<Kunde>[] = [
-  {
-    key: "name",
-    titel: "Name",
-    fest: true,
-    wert: (k) => [k.vorname, k.name].filter(Boolean).join(" ") || null,
-    zelle: (k) => (
-      <span className="flex items-center gap-2">
-        <Link href={`/kunden/${k.id}`} className="text-arcos-steel hover:underline">
-          {k.vorname ? `${k.vorname} ` : ""}
-          {k.name}
-        </Link>
-        {/* Die Liste IST das Adressbuch und zeigt deshalb auch Partner ohne
-            Kundenrolle – ein Eigentümer wäre sonst nicht erreichbar. Dann
-            muss sie es aber sagen (0074). */}
-        {!k.ist_kunde && (
-          <span
-            title="Geschäftspartner ohne Kundenrolle – erscheint nicht in der Auswahl eines Auftrags"
-            className="rounded bg-gray-100 text-gray-500 text-xs px-1.5 py-0.5"
-          >
-            nur Adresse
-          </span>
-        )}
-      </span>
-    ),
-  },
-  {
-    key: "strasse",
-    titel: "Strasse",
-    aus: true,
-    wert: (k) => k.strasse,
-    zelle: (k) => [k.strasse, k.hausnummer].filter(Boolean).join(" ") || "–",
-  },
-  {
-    key: "plz",
-    titel: "PLZ",
-    aus: true,
-    wert: (k) => k.plz,
-    zelle: (k) => k.plz ?? "–",
-    klasse: "px-4 py-2 whitespace-nowrap",
-  },
-  { key: "ort", titel: "Ort", wert: (k) => k.ort, zelle: (k) => k.ort ?? "–" },
-  {
-    key: "telefon",
-    titel: "Telefon",
-    aus: true,
-    wert: (k) => k.telefon,
-    zelle: (k) =>
-      k.telefon ? (
-        <a href={`tel:${k.telefon}`} className="text-arcos-steel hover:underline">
-          {k.telefon}
-        </a>
-      ) : (
-        "–"
-      ),
-    klasse: "px-4 py-2 whitespace-nowrap",
-  },
-  {
-    key: "email",
-    titel: "E-Mail",
-    wert: (k) => k.email,
-    zelle: (k) =>
-      k.email ? (
-        <a href={`mailto:${k.email}`} className="text-arcos-steel hover:underline">
-          {k.email}
-        </a>
-      ) : (
-        "–"
-      ),
-  },
-  {
-    key: "schluessel",
-    titel: "Adress-Schlüssel",
-    wert: (k) => k.adress_schluessel,
-    zelle: (k) => k.adress_schluessel ?? "–",
-  },
-  {
-    key: "rabatt",
-    titel: "Rabatt",
-    aus: true,
-    wert: (k) => k.standard_rabatt_prozent,
-    zelle: (k) =>
-      k.standard_rabatt_prozent ? `${k.standard_rabatt_prozent} %` : "–",
-    klasse: "px-4 py-2 whitespace-nowrap",
-  },
-];
+const SPALTEN = KUNDEN_SPALTEN;
 
 export default async function KundenPage({
   searchParams,
@@ -128,71 +40,57 @@ export default async function KundenPage({
   // Wie dieser Betrieb den Bereich nennt (0073).
   const begriffe = await getBegriffe();
 
-  // Dieselben Filter, nur gezählt – damit der Hinweis unten eine echte
-  // Zahl nennt und keine geratene.
-  const zaehle = () => {
-    let query = supabase.from("kunden").select("id", { count: "exact", head: true });
-    if (nur === "kunden") query = query.eq("ist_kunde", true);
-    if (nur === "adressen") query = query.eq("ist_kunde", false);
-    if (q) {
-      query = query.or(
-        `name.ilike.%${q}%,vorname.ilike.%${q}%,ort.ilike.%${q}%,adress_schluessel.ilike.%${q}%`
-      );
-    }
-    return query;
-  };
+  // Suche, Sicht und Spaltenfilter an einem Ort – dieselbe Abfrage, die
+  // auch der Excel-Export baut (lib/kunden-abfrage.ts). Zwei Abfragen,
+  // die fast gleich aussehen, driften auseinander, und dann steht in
+  // der Datei etwas anderes als auf dem Bildschirm.
+  const f = kundenfilterAus(params as Record<string, string | undefined>);
 
-  // Seitenweise, bis nichts mehr kommt.
+  // Seitenweise, bis nichts mehr kommt – aber höchstens bis HOECHSTENS.
   //
-  // Vorher stand hier eine Abfrage ohne Grenze – und PostgREST gibt
+  // Vorher stand hier eine Abfrage ohne Grenze, und PostgREST gibt
   // lautlos höchstens 1000 Zeilen heraus. Bei 27 Adressen fällt das
   // nicht auf, bei 1200 fehlen 200, ohne dass es jemand der Liste
   // ansieht. Genau dieser Fehler war am 26.12.2026 im Export, im
-  // Zeitkonto und in den Auswertungen; hier ist er übersehen worden,
-  // weil der Prüfer nur anschlägt, wo heute schon viele Zeilen stehen.
+  // Zeitkonto und in den Auswertungen.
   //
   // Sortiert wird weiterhin in der Anwendung (lib/sortierung.ts), und
-  // das bleibt nur richtig, solange wirklich ALLES geladen ist – der
-  // Grund, warum hier geblättert und nicht begrenzt wird.
-  const holeSeite = (von: number, bis: number) => {
-    let query = supabase
-      .from("kunden")
-      .select("*")
-      // Eindeutig sortieren, sonst liefert das Blättern Doppelte und
-      // lässt andere Zeilen aus (siehe lib/alle-zeilen.ts).
-      .order("name", { ascending: true })
-      .order("id", { ascending: true })
-      .range(von, bis);
-
-    // Die Liste IST das Adressbuch: Sie hält Kunden UND Adressen ohne
-    // Kundenrolle – Eigentümer, Architekten, Ämter. Der Filter macht aus
-    // einer Liste drei Sichten, ohne die Daten zu trennen (0083).
-    if (nur === "kunden") query = query.eq("ist_kunde", true);
-    if (nur === "adressen") query = query.eq("ist_kunde", false);
-
-    if (q) {
-      query = query.or(
-        `name.ilike.%${q}%,vorname.ilike.%${q}%,ort.ilike.%${q}%,adress_schluessel.ilike.%${q}%`
-      );
-    }
-    return query;
-  };
-
-  const [{ daten, fehler: ladeFehler }, { count: gesamt }] = await Promise.all([
+  // das stimmt nur für das, was geladen ist – deshalb steht über der
+  // Liste, wenn gekappt wurde.
+  const [{ daten, fehler: ladeFehler, gekappt }, { count: gesamt }] = await Promise.all([
     alleZeilen<Kunde>(
-      holeSeite as unknown as (
-        von: number,
-        bis: number
-      ) => PromiseLike<{ data: Kunde[] | null; error: { message: string } | null }>,
+      (von, bis) =>
+        baueKundenabfrage(supabase, "*", f)
+          // Eindeutig sortieren, sonst liefert das Blättern Doppelte und
+          // lässt andere Zeilen aus (siehe lib/alle-zeilen.ts).
+          .order("name", { ascending: true })
+          .order("id", { ascending: true })
+          .range(von, bis) as unknown as PromiseLike<{
+          data: Kunde[] | null;
+          error: { message: string } | null;
+        }>,
       { schluessel: (k) => k.id, kappenBei: HOECHSTENS }
     ),
-    zaehle(),
+    baueKundenabfrage(supabase, "id", f, { count: "exact", head: true }),
   ]);
   const error = ladeFehler ? { message: ladeFehler } : null;
   const kunden = sortiere(daten, SPALTEN, sort, richtung);
-  const abgeschnitten = (gesamt ?? 0) > daten.length;
+  const abgeschnitten = Boolean(gekappt);
 
   const { sichtbar, gewaehlt } = await sichtbareSpalten("kunden", SPALTEN);
+
+  // Was oben eingestellt ist, nimmt der Export mit. Die Spaltenauswahl
+  // nicht – die liest er selbst aus der Datenbank, sie gehört zur
+  // Person und nicht in eine Adresse.
+  const aktiveFilter = filterText(SPALTEN, f.filter);
+  const ohneFilter = `/kunden?${new URLSearchParams(
+    Object.entries({ q, nur, sort, richtung }).filter(([, v]) => v) as [string, string][]
+  ).toString()}`;
+
+  const exportParams = new URLSearchParams();
+  if (q) exportParams.set("q", q);
+  if (nur) exportParams.set("nur", nur);
+  for (const [key, zustand] of Object.entries(f.filter)) exportParams.set(`f_${key}`, zustand);
 
   return (
     <div>
@@ -211,6 +109,22 @@ export default async function KundenPage({
           also wirken beide nur auf das, was geladen ist. Das zu
           verschweigen wäre derselbe Fehler wie die stille
           1000-Zeilen-Grenze, nur eine Stufe höher. */}
+      {/* Ein aktiver Filter MUSS sichtbar sein, auch wenn das Fenster zu
+          ist. Eine gefilterte Liste, die aussieht wie die ganze, ist die
+          Sorte Irrtum, die man erst im Serienbrief bemerkt. */}
+      {aktiveFilter.length > 0 && (
+        <div className="mb-4 flex flex-wrap items-center gap-x-3 gap-y-1 rounded bg-arcos-steel/10 px-3 py-2 text-sm text-arcos-navy">
+          <span>
+            <strong>Gefiltert:</strong> {aktiveFilter.join(" · ")} –{" "}
+            {(gesamt ?? 0).toLocaleString("de-CH")}{" "}
+            {(gesamt ?? 0) === 1 ? "Eintrag" : "Einträge"}
+          </span>
+          <Link href={ohneFilter} className="text-arcos-steel hover:underline">
+            Filter weg
+          </Link>
+        </div>
+      )}
+
       {abgeschnitten && (
         <div className="mb-4 rounded bg-amber-50 text-amber-900 text-sm px-3 py-2">
           <strong>
@@ -269,13 +183,31 @@ export default async function KundenPage({
           {sort && <input type="hidden" name="sort" value={sort} />}
           {richtung && <input type="hidden" name="richtung" value={richtung} />}
           {nur && <input type="hidden" name="nur" value={nur} />}
+          {/* Die Spaltenfilter gehen durch die Suche hindurch mit, sonst
+              fallen sie beim Tippen lautlos weg. */}
+          {Object.entries(f.filter).map(([key, zustand]) => (
+            <input key={key} type="hidden" name={`f_${key}`} value={zustand} />
+          ))}
         </form>
 
-        <SpaltenWahl
-          alle={SPALTEN.map(({ key, titel, fest }) => ({ key, titel, fest }))}
-          gewaehlt={gewaehlt}
-          action={speichereSpaltenwahl.bind(null, "kunden", "/kunden")}
-        />
+        <div className="flex items-center gap-2 shrink-0">
+          <SpaltenFilter alle={filterbareSpalten().map(({ key, titel }) => ({ key, titel }))} />
+          <SpaltenWahl
+            alle={SPALTEN.map(({ key, titel, fest }) => ({ key, titel, fest }))}
+            gewaehlt={gewaehlt}
+            action={speichereSpaltenwahl.bind(null, "kunden", "/kunden")}
+          />
+          {/* Ein Link und kein Knopf: Der Browser lädt die Datei selbst,
+              und die Seite bleibt stehen, wo sie ist. Die Adresse trägt
+              dieselben Filter, die oben wirken. */}
+          <a
+            href={`/api/kunden/export?${exportParams.toString()}`}
+            className="rounded border bg-white px-3 py-1.5 text-sm text-gray-600 hover:bg-gray-50 whitespace-nowrap"
+            title="Die sichtbaren Spalten als Excel-Datei – mit allen Zeilen, die die Filter treffen"
+          >
+            Excel
+          </a>
+        </div>
       </div>
 
       {error && (

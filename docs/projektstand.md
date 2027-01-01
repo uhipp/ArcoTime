@@ -601,10 +601,45 @@ der Pflicht verbunden, das Kappen in der Maske sichtbar zu machen. Ohne
 diese Pflicht wäre es genau die stille Kürzung, gegen die es den Helfer
 gibt.
 
-**Offen:** Eine echte Seitenblätterung mit Sortierung in der Datenbank
-wäre die saubere Lösung für /kunden. Sie ändert, wie die Liste bedient
-wird – eine Entscheidung, keine Korrektur, und deshalb nicht nebenbei
-gemacht.
+**Offen und bewusst zurückgestellt:** Eine echte Seitenblätterung mit
+Sortierung in der Datenbank wäre die saubere Lösung für /kunden. Sie
+ändert, wie die Liste bedient wird – eine Entscheidung, keine
+Korrektur. Entschieden am 02.01.2027: bleibt so, bis ein Betrieb
+wirklich so viele Adressen hat.
+
+### Filter und Excel-Export an der Adressliste
+
+Gewünscht am 02.01.2027, am selben Tag umgesetzt.
+
+**Filter je Spalte** mit drei Zuständen: alle, nur mit, nur ohne.
+Keine Abfragesprache – die Frage aus dem Betrieb lautet „wen können
+wir anschreiben und wen nicht", und darauf antworten drei Zustände.
+Gefiltert wird in der DATENBANK, nicht in der geladenen Liste: Die
+Liste hört bei 2000 Zeilen auf, ein Filter darüber fände nur die
+Lücken unter den ersten 2000 und behauptete, das seien alle.
+
+Dafür nennt eine Listenspalte jetzt ihr Datenbankfeld (`feld`) und
+dessen Art (`feldTyp`). Die Art ist nicht Zierde: „ohne Wert" heisst
+bei Text *null oder leer*, bei einer Zahl *null oder 0* – und `<> ''`
+auf einer Zahlenspalte weist Postgres ab. Beim Prüfen gegen die
+Datenbank gefunden, bevor es jemand in der Maske fand.
+
+**Der Excel-Export** nimmt die SICHTBAREN Spalten (sonst müsste man in
+Excel wieder löschen) und ALLE Zeilen, die die Filter treffen – auch
+die, die die Anzeige abschneidet. Eine Anzeige darf abschneiden,
+solange sie es sagt; eine Datei darf es nicht, denn sie wird
+weitergereicht und niemand sieht ihr an, dass etwas fehlt.
+
+Spaltenkatalog und Abfrage liegen jetzt je in einer Datei, die Liste
+und Export gemeinsam nutzen. Zwei fast gleiche Abfragen driften
+auseinander – man setzt einen Filter auf der Seite und vergisst ihn im
+Export, und beides sieht für sich plausibel aus.
+
+Geprüft mit zwei Anmeldungen und zwei Mandanten: Spaltenauswahl und
+Zeilenzahl der erzeugten Datei stimmten mit dem Bildschirm überein
+(Kopfzeile aus der xlsx gelesen, nicht geglaubt), und fünf
+Filterkombinationen wurden gegen eine Zählung in der Datenbank
+gegengeprüft.
 
 ---
 

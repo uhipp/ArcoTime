@@ -35,6 +35,17 @@ Hier verwaltest du deine Kundenstammdaten – Grundlage für Projekte, Zeiterfas
 
 **Spalten wählen**: Über „Spalten“ oben rechts stellst du ein, welche Angaben die Liste zeigt – etwa Telefon, Strasse, PLZ oder den Standardrabatt. Die Auswahl gilt nur für deine Anmeldung, folgt dir aber auf jedes Gerät. „Zurücksetzen“ stellt die Standardspalten wieder her. Die Namensspalte bleibt immer sichtbar, weil sie den Datensatz öffnet.
 
+**Filtern nach gefüllten und leeren Spalten**: Über „Filter“ stellst du je Spalte ein, ob du **alle** Zeilen willst, **nur mit** Wert oder **nur ohne**. So bekommst du in zwei Klicks alle Adressen ohne E-Mail – die, die ihr noch nachtragen müsst – oder alle mit Telefonnummer für eine Anrufliste. Mehrere Filter gelten gleichzeitig.
+
+Ein gesetzter Filter steht gut sichtbar über der Liste, samt Anzahl und einem Link, der ihn wieder entfernt. Das ist Absicht: Eine gefilterte Liste, die aussieht wie die ganze, fällt einem erst im Serienbrief auf.
+
+**Als Excel herunterladen**: Der Knopf „Excel“ gibt die Liste als Tabelle aus. Zwei Dinge dazu:
+
+* Drin sind genau die Spalten, die du gerade **siehst**. Wer die Liste für einen Zweck eingerichtet hat, bekommt die passende Datei und muss in Excel nichts mehr löschen.
+* Drin sind **alle** Zeilen, die deine Filter treffen – auch wenn die Liste am Bildschirm abschneidet. Eine Anzeige darf abschneiden, solange sie es sagt; eine Datei, mit der jemand weiterarbeitet, darf es nicht.
+
+Die Überschriftenzeile ist fixiert und hat bereits einen Excel-Autofilter, und der Dateiname nennt Mandant, Filter und Datum – damit im Downloadordner nicht drei gleich heissende Dateien liegen.
+
 ## Neuen Kunden anlegen
 
 Auf **"+ Neuer Kunde"** klicken und die Felder ausfüllen. Pflichtfeld ist nur der **Name** (Nach- oder Firmenname); alles andere kann später ergänzt werden.

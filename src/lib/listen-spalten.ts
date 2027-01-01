@@ -21,6 +21,39 @@ export type Spalte<T> = {
   aus?: boolean;
   // Fehlt der Wert, ist die Spalte nicht sortierbar.
   wert?: (z: T) => unknown;
+  /**
+   * Die EINE Spalte der Datenbank, aus der diese Listenspalte liest –
+   * wenn es genau eine ist.
+   *
+   * Nur damit lässt sich „zeig mir alle ohne E-Mail" in der Datenbank
+   * beantworten statt in der Anwendung. Der Unterschied ist nicht
+   * Geschwindigkeit, sondern Richtigkeit: Die Liste lädt höchstens
+   * 2000 Zeilen, ein Filter über das Geladene fände also nur die
+   * Lücken unter den ersten 2000 – und behauptete, das seien alle.
+   *
+   * „Name" hat keine, weil sie aus Vorname und Name entsteht. Eine
+   * Spalte ohne `feld` ist schlicht nicht filterbar, und das Fenster
+   * bietet sie gar nicht erst an.
+   */
+  feld?: string;
+  /**
+   * Womit `feld` gefüllt ist. Entscheidet, was „ohne Wert" heisst.
+   *
+   * Bei Text ist das null oder der leere String. Bei einer Zahl ist es
+   * null oder 0 – ein Rabatt von 0 % IST kein Rabatt, und `<> ''` auf
+   * einer Zahlenspalte weist Postgres überhaupt ab (geprüft am
+   * 02.01.2027). Vorgabe ist Text, weil das der Normalfall ist.
+   */
+  feldTyp?: "text" | "zahl" | "ja_nein";
+  /**
+   * Der Wert für den Export als Klartext.
+   *
+   * `zelle` gibt einen Link oder ein Abzeichen zurück – in einer
+   * Excel-Zelle steht davon nichts Brauchbares. Ohne `text` wird
+   * `wert` genommen; nur wo beides auseinanderfällt (Strasse mit
+   * Hausnummer), braucht es eine eigene Angabe.
+   */
+  text?: (z: T) => string | number | null;
   klasse?: string;
   zelle: (z: T) => ReactNode;
   // Wert für die Fusszeile, z.B. eine Summe. Die Berechnung gehört zur
@@ -78,4 +111,41 @@ export function sortiere<T>(
   if (!wert) return zeilen;
   const faktor = richtung === "ab" ? -1 : 1;
   return [...zeilen].sort((a, b) => faktor * vergleiche(wert(a), wert(b)));
+}
+
+// ---------------------------------------------------------------------
+// Filter je Spalte
+// ---------------------------------------------------------------------
+//
+// Bewusst nur drei Zustände und keine Abfragesprache: „alle", „mit
+// Wert", „ohne Wert". Das beantwortet die Frage, die im Betrieb
+// wirklich gestellt wird – wen können wir anschreiben, wen nicht –,
+// und es gibt keine Eingabe, die man falsch machen kann.
+
+export type Filterzustand = "mit" | "ohne";
+
+/** Liest `f_<key>=mit|ohne` aus der Adresse. */
+export function filterAus(
+  params: Record<string, string | undefined>
+): Record<string, Filterzustand> {
+  const filter: Record<string, Filterzustand> = {};
+  for (const [name, wert] of Object.entries(params)) {
+    if (!name.startsWith("f_")) continue;
+    if (wert === "mit" || wert === "ohne") filter[name.slice(2)] = wert;
+  }
+  return filter;
+}
+
+/** Was die Filter als Satz sagen – für den Hinweis über der Liste. */
+export function filterText<T>(
+  spalten: Spalte<T>[],
+  filter: Record<string, Filterzustand>
+): string[] {
+  return Object.entries(filter)
+    .map(([key, zustand]) => {
+      const spalte = spalten.find((s) => s.key === key);
+      if (!spalte) return null;
+      return zustand === "mit" ? `mit ${spalte.titel}` : `ohne ${spalte.titel}`;
+    })
+    .filter((t): t is string => t !== null);
 }
