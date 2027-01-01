@@ -889,7 +889,17 @@ Nach jeder solchen Entscheidung wird der Plan **auf dem Server** neu gerechnet, 
 
 Zwei Dinge sichert der Plan dabei ab, beide in der Vorschau sichtbar: Eine bestehende Adresse bekommt höchstens **eine** Zeile — eine zweite, die dieselbe ändern soll, ist ein Fehler mit Angabe der ersten. Und eine von Hand gewählte Adresse, die es nicht mehr gibt, wird gemeldet statt stillschweigend angelegt.
 
-### 16.10 Prüfen, bevor geschrieben wird
+### 16.10 Die Reihenfolge der Prüfliste
+
+Zwei Regeln, beide aus dem Gebrauch mit einer echten Datei entstanden.
+
+**Oben, was eine Frage stellt.** Sortiert wird nicht nach der Art der Zeile, sondern danach, ob sie eine Entscheidung verlangt: erst die fehlerhaften, dann die übergangenen mit abweichenden Feldern, dann die neuen mit einem Ähnlichkeitsverdacht, dann die zu ändernden. Danach ein Strich und dahinter, was ohne Rückfrage durchläuft — die neuen ohne Verdacht und die identischen. Eine neue Adresse mit einer ähnlich heissenden im Bestand ist eine Frage, eine neue ohne Verdacht nicht; diesen Unterschied macht die Art allein nicht sichtbar. Wer 300 Adressen einliest, arbeitet die Liste von oben ab und soll irgendwann aufhören können.
+
+**Die Reihenfolge wird eingefroren, sobald entschieden wird.** Sortiert wird nur beim ersten Mal. Danach bleibt die Liste, wie sie vor dem Anwender steht — auch wenn eine Zeile durch seine Entscheidung in eine andere Gruppe rutscht. Sonst springt genau die Zeile, an der er gerade gearbeitet hat, an eine andere Stelle, und bei einer langen Datei wird das Wiederfinden zur eigentlichen Arbeit. Der Strich gehört zur ersten Sortierung und wird mit ihr eingefroren; würde er neu gezogen, wanderte er durch eine Liste, die sich nicht mehr bewegt, und stünde dann mitten in ihr, ohne etwas zu trennen.
+
+Dasselbe Prinzip steckt in der Auswahlliste je Zeile: Sie führt nur die Adressen, die für diese Zeile in Frage kommen — die gefundene und die ähnlich heissenden. Der ganze Bestand gehört nicht hinein; bei einer Zeile mit klarem Treffer sind 499 von 500 Einträgen offensichtlich falsch. Wer doch eine andere braucht, bekommt über „andere Adresse suchen …" ein Suchfeld. **Eine Liste beantwortet eine Frage, die niemand gestellt hat; eine Suche beantwortet die, um die es geht.**
+
+### 16.11 Prüfen, bevor geschrieben wird
 
 Der Knopf **Import prüfen** zeigt Zeile für Zeile, was passieren würde, ohne etwas zu ändern: neu, zu ändern, übergangen, fehlerhaft — Fehler und Änderungen zuoberst, denn wer 500 Zeilen importiert, schaut nicht die ganze Liste durch, sondern das, was auffällt.
 
@@ -897,13 +907,13 @@ Derselbe Code baut die Vorschau und führt den Import aus. Eine Vorschau, die an
 
 Fehlerhafte Zeilen werden übergangen, der Rest läuft durch. Eine Zeile ohne Namen geht nicht; Text in einem Zahlenfeld auch nicht. Letzteres hat beim Prüfen der eigenen Arbeit einen Fehler zutage gefördert, der die Sorte Fehler ist, um die es in diesem Projekt immer wieder geht: Aus „bar" wurde durch das Entfernen aller Nicht-Ziffern ein leerer String, und `Number("")` ist **0**. Die Zahlungsfrist hätte auf null Tagen gestanden, ohne dass jemand etwas merkt.
 
-### 16.11 Der Rückweg
+### 16.12 Der Rückweg
 
 Jeder Lauf wird protokolliert — wer, wann, welche Datei, wie viele Adressen — **samt der Werte von vorher**. Dasselbe Muster wie bei der Datenpflege (Kapitel 14), aus demselben Grund: Geschützt wird nicht über Einwilligung, sondern über Rückholbarkeit. Ein Anwender kann nicht beurteilen, ob eine Zuordnung für seine 800 Adressen passt; seine Zustimmung ist schwacher Schutz, ein „rückgängig" ist echter.
 
 Rückgängig heisst: Angelegte Adressen werden gelöscht, geänderte zurückgeschrieben. Eine Ausnahme bleibt stehen — Adressen, an denen inzwischen ein Auftrag, eine Anfrage oder ein Dokument hängt. Sie zu löschen hiesse, diese Arbeit mitzulöschen. ArcoTime nennt danach die Zahl.
 
-### 16.12 Grenzen
+### 16.13 Grenzen
 
 Höchstens 10 MB je Datei und 10 000 Zeilen auf einmal. Grössere Bestände laufen in mehreren Dateien — schon Angelegtes wird beim zweiten Durchgang übergangen. Eine alte .xls-Datei wird nicht gelesen; die Meldung sagt, dass Excel sie über „Speichern unter" umwandelt.
 

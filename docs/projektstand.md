@@ -457,6 +457,31 @@ zwingt den Anwender, die Datei so lange nachzubearbeiten, bis sie zur
 Einstellung passt — also genau die Arbeit zu tun, die das Werkzeug
 abnehmen sollte.
 
+**Dritte Runde, drei Befunde aus dem Gebrauch.** Die Auswahlliste je
+Zeile führte den ganzen Adressbestand — bei einer Zeile mit klarem
+Treffer sind 499 von 500 Einträgen offensichtlich falsch. Jetzt stehen
+dort nur die Adressen, die in Frage kommen, und ein Eintrag „andere
+Adresse suchen …" öffnet ein Suchfeld. *Eine Liste beantwortet eine
+Frage, die niemand gestellt hat; eine Suche beantwortet die, um die es
+geht.*
+
+Zweitens sprang eine gerade bearbeitete Zeile an eine andere Stelle,
+weil sich durch die Entscheidung ihre Art geändert hatte. Die
+Reihenfolge wird jetzt beim ersten Prüfen festgelegt und bleibt dann
+stehen.
+
+Drittens, auf Wunsch des Nutzers: Sortiert wird nach
+**Entscheidungsbedarf**, nicht nach der Art. Oben die fehlerhaften, die
+abweichenden und die mit Ähnlichkeitsverdacht; darunter ein Strich und
+dahinter, was ohne Rückfrage durchläuft. Eine neue Adresse mit einer
+ähnlich heissenden im Bestand ist eine Frage, eine neue ohne Verdacht
+nicht — diesen Unterschied macht die Art allein nicht sichtbar.
+
+Der Strich musste dabei mit eingefroren werden. Neu gezogen wanderte er
+durch eine Liste, die sich nicht mehr bewegt, und stand dann mitten in
+ihr, ohne etwas zu trennen. Gefunden beim Nachklicken, nicht beim
+Schreiben.
+
 Die Lehre ist dieselbe wie im August: **Am Gerät prüfen, nicht am
 Schreibtisch.** Die nachgebaute Testdatei war sauber — und genau
 deshalb fand sie keinen dieser Fehler. Echte Stammdaten sind lückenhaft

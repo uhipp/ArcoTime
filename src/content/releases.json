@@ -75,6 +75,18 @@
       {
         "typ": "neu",
         "text": "**Eine ähnlich heissende Adresse lässt sich direkt zuweisen.** Steht in der Bemerkung „Ähnlich heisst bereits: …“, findet ihr diese Adresse in der Auswahlliste ganz oben unter „Vorgeschlagen“ – ein Klick, und die Zeile passt sie an, statt ein Doppel anzulegen. Ist die richtige nicht dabei, steht darunter der ganze Adressbestand."
+      },
+      {
+        "typ": "verbessert",
+        "text": "**Die Prüfliste sortiert nach Entscheidungsbedarf.** Oben stehen die Zeilen, die eine Entscheidung brauchen – fehlerhafte, abweichende und solche, die einer bestehenden Adresse ähneln. Danach ein Strich, und dahinter alles, was ohne Rückfrage durchläuft. Wer 300 Adressen einliest, arbeitet von oben ab und kann beim Strich aufhören."
+      },
+      {
+        "typ": "verbessert",
+        "text": "**Die Reihenfolge bleibt stehen, wenn ihr etwas umstellt.** Vorher sprang eine gerade bearbeitete Zeile an eine andere Stelle der Liste, weil sich ihre Art geändert hatte – bei einer langen Datei war das Suchen danach die eigentliche Arbeit."
+      },
+      {
+        "typ": "verbessert",
+        "text": "**Die Auswahlliste je Zeile zeigt nur noch, was in Frage kommt** – die gefundene Adresse und die ähnlich heissenden. Der ganze Adressbestand stand vorher darin, was bei einer Zeile mit klarem Treffer hunderte offensichtlich falsche Einträge waren. Wer doch eine andere braucht, sucht sie über „andere Adresse suchen …“."
       }
     ]
   },

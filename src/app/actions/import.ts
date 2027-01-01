@@ -30,7 +30,10 @@ import {
 // Daten, die im Browser lagen – und die Obergrenze für die Dateigrösse
 // wäre plötzlich die Obergrenze für eine Server-Aktion.
 
-const ZEILEN_IN_DER_VORSCHAU = 200;
+// Genug, um eine ganze Umstiegsdatei durchzugehen. Wer 300 Adressen
+// einliest, muss alle 300 sehen können – sonst entscheidet er über die
+// Hälfte blind.
+const ZEILEN_IN_DER_VORSCHAU = 1000;
 
 /** Wie viele Zeilen auf einmal geschrieben werden. */
 const STAPEL = 200;
@@ -61,17 +64,49 @@ export type PlanErgebnis =
       zeilen: GeplanteZeile[];
       weitere: number;
       /**
-       * Alle bestehenden Adressen – damit der Anwender eine Zeile auch
-       * an eine hängen kann, die ArcoTime nicht von selbst vorschlägt.
-       * Bei sehr vielen bleibt die Liste weg; dann stehen nur die
-       * ähnlich heissenden zur Wahl.
+       * Alle bestehenden Adressen – für die Suche, wenn die richtige
+       * Adresse nicht unter den Vorschlägen ist. NICHT für die
+       * Auswahlliste: Fünfhundert Einträge in einem Ausklappmenü sind
+       * keine Auswahl, sondern eine Zumutung.
        */
       adressen: Wahlmoeglichkeit[];
+      /** Die Zeilennummern in der Reihenfolge, in der sie hier stehen. */
+      reihenfolge: number[];
+      /** Wie viele der gezeigten Zeilen eine Entscheidung brauchen. */
+      zuEntscheiden: number;
     }
   | { ok: false; fehler: string };
 
 /** Ab so vielen Adressen wird die Auswahlliste unbrauchbar statt hilfreich. */
 const HOECHSTENS_ZUR_WAHL = 2000;
+
+/** Ab diesem Rang ist an einer Zeile nichts mehr zu entscheiden. */
+const RANG_KLAR = 10;
+
+/**
+ * Wie weit oben eine Zeile steht.
+ *
+ * Nicht nach der Art allein, sondern danach, ob sie eine FRAGE stellt:
+ * Eine neue Adresse mit einer ähnlich heissenden im Bestand ist eine
+ * Frage, eine neue ohne Verdacht nicht. Eine übergangene mit
+ * abweichenden Feldern ist eine Frage, eine identische nicht.
+ */
+function rang(zeile: GeplanteZeile): number {
+  const b = zeile.befund;
+  switch (b.art) {
+    case "fehler":
+      return 0; // muss korrigiert werden, sonst fällt die Zeile aus
+    case "uebersprungen":
+      // Bleibt liegen, obwohl die Datei etwas anderes sagt.
+      return (b.unterschiede?.length ?? 0) > 0 ? 1 : RANG_KLAR + 1;
+    case "neu":
+      // Wird angelegt, obwohl es etwas Ähnliches schon gibt.
+      return b.hinweis ? 2 : RANG_KLAR + 2;
+    case "aktualisieren":
+      // Wird geändert – anschauen lohnt sich, drängt aber nicht.
+      return 3;
+  }
+}
 
 async function nurAdmin() {
   const profil = await getCurrentProfile();
@@ -105,6 +140,35 @@ function optionenAus(formData: FormData) {
  * Was der Anwender je Zeile entschieden hat. Derselbe Bezug wie bei den
  * abgewählten Feldern: die Zeilennummer in der Datei.
  */
+/**
+ * Wo der Strich steht, wenn die Reihenfolge schon feststeht.
+ *
+ * Der Strich gehört zur ERSTEN Sortierung und wird mit ihr eingefroren.
+ * Würde er bei jedem Zug neu gezogen, wanderte er durch eine Liste, die
+ * sich nicht mehr bewegt – und stünde dann mitten in ihr, ohne etwas zu
+ * trennen.
+ */
+function strichAus(formData: FormData): number | null {
+  const roh = formData.get("zuEntscheiden");
+  if (roh === null) return null;
+  const zahl = Number(roh);
+  return Number.isInteger(zahl) && zahl >= 0 ? zahl : null;
+}
+
+/** Die Reihenfolge, in der die Vorschau beim Anwender schon steht. */
+function reihenfolgeAus(formData: FormData): number[] | null {
+  const roh = formData.get("reihenfolge");
+  if (!roh) return null;
+  try {
+    const liste = JSON.parse(String(roh));
+    if (!Array.isArray(liste)) return null;
+    const zahlen = liste.filter((n): n is number => typeof n === "number");
+    return zahlen.length > 0 ? zahlen : null;
+  } catch {
+    return null;
+  }
+}
+
 function wahlAus(formData: FormData): Record<number, Zeilenwahl> {
   const karte: Record<number, Zeilenwahl> = {};
   try {
@@ -220,12 +284,41 @@ export async function planeImport(formData: FormData): Promise<PlanErgebnis> {
 
     const plan = baueImportplan(datei, zuordnung, modus, vorhandene, optionenAus(formData));
 
-    // Fehler und Änderungen zuerst: Wer 500 Zeilen importiert, schaut
-    // nicht die ganze Liste durch – er schaut, was auffällt.
-    const rang = { fehler: 0, aktualisieren: 1, neu: 2, uebersprungen: 3 } as const;
-    const sortiert = [...plan.zeilen].sort(
-      (a, b) => rang[a.befund.art] - rang[b.befund.art] || a.nummer - b.nummer
-    );
+    // Oben, was eine Entscheidung braucht; unten, was klar ist.
+    //
+    // Die Sortierung nach der Art allein reichte nicht: Eine neue
+    // Adresse, bei der ArcoTime eine ähnlich heissende gefunden hat,
+    // braucht einen Blick – eine neue Adresse ohne Verdacht nicht. Und
+    // eine übergangene Zeile, deren Felder abweichen, ist eine offene
+    // Frage, während eine identische Zeile keine ist. Wer 300 Adressen
+    // einliest, arbeitet die Liste von oben ab und soll irgendwann
+    // aufhören können.
+    //
+    // ABER nur beim ERSTEN Mal. Sobald der Anwender eine Zeile von Hand
+    // entscheidet, bleibt die Reihenfolge stehen, die er vor sich hat.
+    // Sonst springt genau die Zeile, an der er gerade gearbeitet hat,
+    // an eine andere Stelle – bei 300 Zeilen sucht er danach jedes Mal
+    // neu, und die Liste arbeitet gegen ihn statt für ihn.
+    const vorgegeben = reihenfolgeAus(formData);
+    const sortiert = [...plan.zeilen];
+    if (vorgegeben) {
+      const platz = new Map(vorgegeben.map((n, i) => [n, i]));
+      // Zeilen, die in der alten Reihenfolge fehlen, hinten anhängen –
+      // statt sie wortlos nach vorne zu schieben.
+      sortiert.sort(
+        (a, b) =>
+          (platz.get(a.nummer) ?? Number.MAX_SAFE_INTEGER) -
+            (platz.get(b.nummer) ?? Number.MAX_SAFE_INTEGER) || a.nummer - b.nummer
+      );
+    } else {
+      sortiert.sort((a, b) => rang(a) - rang(b) || a.nummer - b.nummer);
+    }
+    const gezeigt = sortiert.slice(0, ZEILEN_IN_DER_VORSCHAU);
+    // Wo die offenen Fragen aufhören – die Maske zieht dort einen Strich.
+    // Steht die Reihenfolge schon fest, steht auch der Strich fest.
+    const zuEntscheiden = vorgegeben
+      ? Math.min(strichAus(formData) ?? 0, gezeigt.length)
+      : gezeigt.filter((z) => rang(z) < RANG_KLAR).length;
 
     return {
       ok: true,
@@ -233,8 +326,10 @@ export async function planeImport(formData: FormData): Promise<PlanErgebnis> {
       aktualisieren: plan.aktualisieren,
       uebersprungen: plan.uebersprungen,
       fehler: plan.fehler,
-      zeilen: sortiert.slice(0, ZEILEN_IN_DER_VORSCHAU),
+      zeilen: gezeigt,
       weitere: Math.max(0, sortiert.length - ZEILEN_IN_DER_VORSCHAU),
+      reihenfolge: gezeigt.map((z) => z.nummer),
+      zuEntscheiden,
       adressen:
         vorhandene.length <= HOECHSTENS_ZUR_WAHL
           ? vorhandene.map(alsWahl).sort((x, y) => x.name.localeCompare(y.name, "de-CH"))

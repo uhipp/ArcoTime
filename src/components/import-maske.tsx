@@ -81,6 +81,12 @@ export function ImportMaske({
   /** Entscheidung je Zeilennummer, die die Vorgabe oben schlägt. */
   const [zeilenwahl, setZeilenwahl] = useState<Record<number, Zeilenwahl>>({});
   const [offeneZeile, setOffeneZeile] = useState<number | null>(null);
+  /** Die Reihenfolge der ersten Vorschau – sie bleibt, damit nichts springt. */
+  const [reihenfolge, setReihenfolge] = useState<number[] | null>(null);
+  /** Wo der Strich steht. Gehört zur ersten Sortierung und bleibt mit ihr. */
+  const [strich, setStrich] = useState<number | null>(null);
+  /** Zeile, für die gerade eine andere Adresse gesucht wird. */
+  const [sucheZeile, setSucheZeile] = useState<number | null>(null);
   const [gewaehlteVorlage, setGewaehlteVorlage] = useState("");
   const [laeuft, starte] = useTransition();
   const router = useRouter();
@@ -112,6 +118,8 @@ export function ImportMaske({
     fd.set("schluesselSpeichern", String(schluesselSpeichern));
     fd.set("ausnahmen", JSON.stringify(ausnahmen));
     fd.set("zeilenwahl", JSON.stringify(zeilenwahl));
+    if (reihenfolge) fd.set("reihenfolge", JSON.stringify(reihenfolge));
+    if (strich !== null) fd.set("zuEntscheiden", String(strich));
     return fd;
   }
 
@@ -121,6 +129,9 @@ export function ImportMaske({
     setMeldung(null);
     setAusnahmen({});
     setZeilenwahl({});
+    setReihenfolge(null);
+    setStrich(null);
+    setSucheZeile(null);
     if (!datei) {
       setGelesen(null);
       setZuordnung({});
@@ -142,7 +153,18 @@ export function ImportMaske({
     if (!fd) return;
     setMeldung(null);
     setOffeneZeile(null);
-    starte(async () => setPlan(await planeImport(fd)));
+    setSucheZeile(null);
+    setReihenfolge(null);
+    starte(async () => {
+      const ergebnis = await planeImport(fd);
+      setPlan(ergebnis);
+      // Einmal sortieren, dann nie wieder: Die Reihenfolge, die der
+      // Anwender jetzt vor sich hat, bleibt für diese Datei bestehen.
+      if (ergebnis.ok) {
+        setReihenfolge(ergebnis.reihenfolge);
+        setStrich(ergebnis.zuEntscheiden);
+      }
+    });
   }
 
   /**
@@ -170,6 +192,11 @@ export function ImportMaske({
     fd.set("modus", modus);
     fd.set("schluesselSpeichern", String(schluesselSpeichern));
     fd.set("zeilenwahl", JSON.stringify(naechste));
+    // Die bestehende Reihenfolge und den Strich mitgeben, statt beides
+    // neu bestimmen zu lassen.
+    if (reihenfolge) fd.set("reihenfolge", JSON.stringify(reihenfolge));
+    if (strich !== null) fd.set("zuEntscheiden", String(strich));
+    setSucheZeile(null);
     starte(async () => setPlan(await planeImport(fd)));
   }
 
@@ -374,6 +401,8 @@ export function ImportMaske({
                     setPlan(null);
                     setAusnahmen({});
                     setZeilenwahl({});
+                    setReihenfolge(null);
+                    setStrich(null);
                   }}
                   className="mt-0.5"
                 />
@@ -394,6 +423,8 @@ export function ImportMaske({
                     setPlan(null);
                     setAusnahmen({});
                     setZeilenwahl({});
+                    setReihenfolge(null);
+                    setStrich(null);
                   }}
                   className="mt-0.5"
                 />
@@ -415,6 +446,8 @@ export function ImportMaske({
                       setPlan(null);
                       setAusnahmen({});
                       setZeilenwahl({});
+                      setReihenfolge(null);
+                      setStrich(null);
                     }}
                     className="mt-0.5"
                   />
@@ -497,6 +530,8 @@ export function ImportMaske({
                                 setPlan(null);
                                 setAusnahmen({});
                                 setZeilenwahl({});
+                                setReihenfolge(null);
+                                setStrich(null);
                               }}
                               className={`w-full rounded border px-2 py-1 text-sm focus:outline-none focus:ring-2 focus:ring-arcos-steel ${
                                 feld.pflicht && !gewaehlt
@@ -608,6 +643,8 @@ export function ImportMaske({
               ausnahmen={ausnahmen}
               zeilenwahl={zeilenwahl}
               onZeile={waehleZeile}
+              sucheZeile={sucheZeile}
+              onSuchen={setSucheZeile}
               offeneZeile={offeneZeile}
               onOeffnen={setOffeneZeile}
               onFeld={setzeAusnahme}
@@ -717,6 +754,8 @@ function Pruefergebnis({
   ausnahmen,
   zeilenwahl,
   onZeile,
+  sucheZeile,
+  onSuchen,
   offeneZeile,
   onOeffnen,
   onFeld,
@@ -729,6 +768,8 @@ function Pruefergebnis({
   ausnahmen: Record<number, string[]>;
   zeilenwahl: Record<number, Zeilenwahl>;
   onZeile: (zeile: number, wahl: Zeilenwahl | null) => void;
+  sucheZeile: number | null;
+  onSuchen: (zeile: number | null) => void;
   offeneZeile: number | null;
   onOeffnen: (zeile: number | null) => void;
   onFeld: (zeile: number, feld: string, uebernehmen: boolean) => void;
@@ -779,6 +820,14 @@ function Pruefergebnis({
             </button>
           </div>
         </div>
+        {plan.zuEntscheiden > 0 && (
+          <p className="mt-2 text-xs text-gray-500">
+            Oben steht, was eine Entscheidung braucht – fehlerhaft, abweichend oder
+            einer bestehenden Adresse ähnlich. Unter dem Strich steht, was ohne
+            Rückfrage durchläuft. Die Reihenfolge bleibt, auch wenn ihr etwas
+            umstellt.
+          </p>
+        )}
         {plan.fehler > 0 && (
           <p className="mt-2 rounded bg-amber-50 text-amber-900 text-xs px-3 py-2">
             Fehlerhafte Zeilen werden übergangen, der Rest läuft durch. Wer sie
@@ -798,7 +847,7 @@ function Pruefergebnis({
             </tr>
           </thead>
           <tbody className="divide-y">
-            {plan.zeilen.map((z) => {
+            {plan.zeilen.map((z, i) => {
               const b = z.befund;
               const werte = "werte" in b ? b.werte : null;
               // Erst innerhalb der Zeile verbinden, dann die Teile mit
@@ -818,8 +867,24 @@ function Pruefergebnis({
               const behalten = new Set(ausnahmen[z.nummer] ?? []);
               const aenderbar = b.art === "aktualisieren";
 
+              // Ein Strich dort, wo die offenen Fragen aufhören. Wer
+              // 300 Zeilen durchgeht, muss sehen dürfen, wann er fertig
+              // ist – sonst liest er bis zum Ende weiter und findet
+              // nichts mehr.
+              const strich = i === plan.zuEntscheiden && plan.zuEntscheiden > 0;
+
               return (
                 <Fragment key={z.nummer}>
+                  {strich && (
+                    <tr>
+                      <td colSpan={4} className="bg-gray-50 px-3 py-1.5 text-xs text-gray-500">
+                        Ab hier war nichts zu entscheiden –{" "}
+                        {plan.zeilen.length - plan.zuEntscheiden}{" "}
+                        {plan.zeilen.length - plan.zuEntscheiden === 1 ? "Zeile" : "Zeilen"}, die
+                        ohne Rückfrage durchlaufen.
+                      </td>
+                    </tr>
+                  )}
                   <tr className={offen ? "bg-blue-50/50" : undefined}>
                     <td className="px-3 py-1.5 text-xs text-gray-400 align-top">{z.nummer}</td>
                     <td className="px-3 py-1.5 align-top">
@@ -830,6 +895,7 @@ function Pruefergebnis({
                         gewaehlt={zeilenwahl[z.nummer]}
                         laeuft={laeuft}
                         onZeile={onZeile}
+                        onSuchen={onSuchen}
                       />
                     </td>
                     <td className="px-3 py-1.5 align-top">
@@ -866,6 +932,20 @@ function Pruefergebnis({
                       )}
                     </td>
                   </tr>
+                  {sucheZeile === z.nummer && (
+                    <tr className="bg-amber-50/60">
+                      <td />
+                      <td colSpan={3} className="px-3 pb-3">
+                        <Adresssuche
+                          nummer={z.nummer}
+                          adressen={plan.adressen}
+                          laeuft={laeuft}
+                          onZeile={onZeile}
+                          onAbbrechen={() => onSuchen(null)}
+                        />
+                      </td>
+                    </tr>
+                  )}
                   {offen && unterschiede.length > 0 && (
                     <tr className="bg-blue-50/50">
                       <td />
@@ -914,6 +994,7 @@ function Zeilenaktion({
   gewaehlt,
   laeuft,
   onZeile,
+  onSuchen,
 }: {
   nummer: number;
   befund: Befund;
@@ -921,6 +1002,7 @@ function Zeilenaktion({
   gewaehlt?: Zeilenwahl;
   laeuft: boolean;
   onZeile: (zeile: number, wahl: Zeilenwahl | null) => void;
+  onSuchen: (zeile: number) => void;
 }) {
   const etikett = (
     <span
@@ -935,9 +1017,6 @@ function Zeilenaktion({
   if (befund.art === "fehler") return etikett;
 
   const vorgeschlagen = "wahlmoeglich" in befund ? (befund.wahlmoeglich ?? []) : [];
-  // Die vorgeschlagenen zuerst, danach der ganze Bestand: Meistens ist
-  // die richtige dabei, manchmal eben nicht.
-  const weitere = adressen.filter((a) => !vorgeschlagen.some((v) => v.id === a.id));
   const zielJetzt =
     gewaehlt?.art === "anpassen"
       ? (gewaehlt.zielId ?? ("treffer" in befund ? befund.treffer?.id : undefined))
@@ -969,7 +1048,8 @@ function Zeilenaktion({
         disabled={laeuft}
         onChange={(e) => {
           const v = e.target.value;
-          if (v === "neu") onZeile(nummer, { art: "neu" });
+          if (v === "suchen") onSuchen(nummer);
+          else if (v === "neu") onZeile(nummer, { art: "neu" });
           else if (v === "uebergehen") onZeile(nummer, { art: "uebergehen" });
           else onZeile(nummer, { art: "anpassen", zielId: v.slice("anpassen:".length) || undefined });
         }}
@@ -977,25 +1057,111 @@ function Zeilenaktion({
       >
         <option value="neu">neu anlegen</option>
         <option value="uebergehen">übergehen</option>
-        {vorgeschlagen.length > 0 && (
-          <optgroup label="Vorgeschlagen">
-            {vorgeschlagen.map((a) => (
-              <option key={a.id} value={`anpassen:${a.id}`}>
-                {beschrifte(a)}
-              </option>
-            ))}
-          </optgroup>
-        )}
-        {weitere.length > 0 && (
-          <optgroup label="Alle Adressen">
-            {weitere.map((a) => (
-              <option key={a.id} value={`anpassen:${a.id}`}>
-                {beschrifte(a)}
-              </option>
-            ))}
-          </optgroup>
-        )}
+        {vorgeschlagen.map((a) => (
+          <option key={a.id} value={`anpassen:${a.id}`}>
+            {beschrifte(a)}
+          </option>
+        ))}
+        {/* Der ganze Bestand gehört NICHT in diese Liste. Fünfhundert
+            Einträge in einem Ausklappmenü sind keine Auswahl, sondern
+            eine Zumutung – und bei einer Zeile, die ihre Adresse schon
+            gefunden hat, sind 499 davon offensichtlich falsch. Wer
+            wirklich eine andere braucht, sucht sie. */}
+        {adressen.length > 0 && <option value="suchen">andere Adresse suchen …</option>}
       </select>
+    </div>
+  );
+}
+
+// Die richtige Adresse finden, wenn sie nicht vorgeschlagen wird.
+//
+// Das kommt vor: Ein Betrieb heisst in der Buchhaltung anders als im
+// Adressbuch, ohne dass sich die Namen ähneln. Dafür braucht es eine
+// Suche und nicht eine Liste – eine Liste mit dem ganzen Bestand
+// beantwortet eine Frage, die niemand gestellt hat, und verdeckt die,
+// um die es geht.
+function Adresssuche({
+  nummer,
+  adressen,
+  laeuft,
+  onZeile,
+  onAbbrechen,
+}: {
+  nummer: number;
+  adressen: Wahlmoeglichkeit[];
+  laeuft: boolean;
+  onZeile: (zeile: number, wahl: Zeilenwahl) => void;
+  onAbbrechen: () => void;
+}) {
+  const [suche, setSuche] = useState("");
+
+  const begriff = suche.trim().toLowerCase();
+  const treffer = begriff
+    ? adressen
+        .filter((a) =>
+          [a.name, a.vorname, a.plz, a.ort, a.adress_schluessel]
+            .filter(Boolean)
+            .join(" ")
+            .toLowerCase()
+            .includes(begriff)
+        )
+        .slice(0, 15)
+    : [];
+
+  return (
+    <div className="rounded border bg-white p-3">
+      <div className="flex items-center gap-3">
+        <label className="text-xs font-medium text-gray-500" htmlFor={`suche-${nummer}`}>
+          Adresse suchen
+        </label>
+        <input
+          id={`suche-${nummer}`}
+          value={suche}
+          autoFocus
+          onChange={(e) => setSuche(e.target.value)}
+          placeholder="Name, Ort oder Schlüssel"
+          className="flex-1 rounded border border-gray-300 px-2 py-1 text-xs focus:outline-none focus:ring-2 focus:ring-arcos-steel"
+        />
+        <button
+          type="button"
+          onClick={onAbbrechen}
+          className="text-xs text-gray-500 hover:underline"
+        >
+          Abbrechen
+        </button>
+      </div>
+      {begriff === "" ? (
+        <p className="mt-2 text-xs text-gray-400">
+          {adressen.length.toLocaleString("de-CH")} Adressen im Bestand. Tippt ein
+          paar Zeichen.
+        </p>
+      ) : treffer.length === 0 ? (
+        <p className="mt-2 text-xs text-gray-400">Nichts gefunden.</p>
+      ) : (
+        <ul className="mt-2 divide-y">
+          {treffer.map((a) => (
+            <li key={a.id} className="flex items-center gap-3 py-1 text-xs">
+              <span className="flex-1">
+                <span className="font-medium">
+                  {[a.vorname, a.name].filter(Boolean).join(" ")}
+                </span>
+                <span className="text-gray-400">
+                  {" "}
+                  {[a.plz, a.ort].filter(Boolean).join(" ")} · {a.adress_schluessel ?? "—"}
+                </span>
+              </span>
+              <button
+                type="button"
+                disabled={laeuft}
+                onClick={() => onZeile(nummer, { art: "anpassen", zielId: a.id })}
+                className="rounded border px-2 py-0.5 hover:bg-gray-50 disabled:opacity-60"
+              >
+                diese anpassen
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
     </div>
   );
 }

@@ -29,7 +29,7 @@ Links wählt ihr die Datei und sagt, **welche Spalte welches Feld ist**. Rechts 
 
 1. **Datei wählen.** Excel (.xlsx) oder CSV. Die Feldnamen müssen in **Zeile 1** stehen.
 2. **Zuordnung prüfen.** ArcoTime schlägt anhand der Spaltennamen eine Zuordnung vor. Der Vorschlag ist ein Vorschlag: Er steht sichtbar in den Auswahllisten, und neben jedem Feld steht ein Beispielwert aus eurer Datei. Was nicht passt, stellt ihr um; was ihr nicht wollt, setzt ihr auf *nicht übernehmen*.
-3. **Import prüfen.** Zeigt Zeile für Zeile, was passieren würde – ohne etwas zu ändern.
+3. **Import prüfen.** Zeigt Zeile für Zeile, was passieren würde – ohne etwas zu ändern. **Oben steht, was eine Entscheidung braucht**, darunter ein Strich und dahinter alles, was ohne Rückfrage durchläuft. Ihr arbeitet die Liste von oben ab und hört beim Strich auf.
 4. **Importieren.** Erst dieser Knopf schreibt.
 
 ## Was zugeordnet werden muss
@@ -63,7 +63,9 @@ Ihr entscheidet, was mit einer erkannten Adresse geschieht:
 
 Das ist nur die **Vorgabe**. In der Prüfung steht bei jeder Zeile eine Auswahlliste, mit der ihr für genau diese Zeile etwas anderes bestimmt: *neu anlegen*, *übergehen* oder *anpassen* – und bei *anpassen* auch, **welche** bestehende Adresse gemeint ist. Das braucht es, weil ein echter Bestand nicht einheitlich ist: Die eine Adresse soll angepasst werden, die nächste nicht, und bei der dritten wisst nur ihr, dass zwei verschieden geschriebene Namen derselbe Betrieb sind.
 
-Nach jeder Änderung rechnet ArcoTime die Vorschau neu, und die Zahlen oben stimmen sofort.
+In der Liste stehen nur die Adressen, die für diese Zeile in Frage kommen – die gefundene und die ähnlich heissenden. Ist die richtige nicht dabei, führt der letzte Eintrag **"andere Adresse suchen …"** zu einem Suchfeld über den ganzen Bestand.
+
+Nach jeder Änderung rechnet ArcoTime die Vorschau neu, und die Zahlen oben stimmen sofort. **Die Reihenfolge der Zeilen bleibt dabei stehen** – eine Zeile, die ihr gerade bearbeitet habt, springt nicht an eine andere Stelle. Bei 300 Adressen wäre das Suchen sonst die eigentliche Arbeit.
 
 ### Unterschiede sehen und entscheiden
 
