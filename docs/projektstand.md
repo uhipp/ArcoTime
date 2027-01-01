@@ -1,6 +1,6 @@
 # ArcoTime – Projektstand
 
-Lebendes Dokument. Letzte Nachführung: **23.08.2026.**
+Lebendes Dokument. Letzte Nachführung: **01.01.2027.**
 Es beantwortet drei Fragen: Wo stehen wir, wie arbeiten wir, was ist offen.
 
 ---
@@ -355,7 +355,65 @@ Anwendungscode.
 
 ---
 
-## 8. Wie wir arbeiten
+## 8. Was am 01.01.2027 entstanden ist: Adressen importieren
+
+Ein Betrieb, der zu ArcoTime wechselt, hat seine Adressen schon. Sie
+abzutippen ist die teuerste Stunde des Umstiegs — und der häufigste Grund,
+es sein zu lassen. Seit heute gibt es unter **Import** eine Maske dafür:
+links Datei und Feldzuordnung, rechts die Datei selbst.
+
+**Die Anordnung ist die eigentliche Entscheidung.** Wer zuordnet, muss
+sehen, was in der Spalte steht — „Adresse2" sagt nichts, „Baselmattweg 45"
+sagt alles. Deshalb steht neben jedem Feld ein Beispielwert aus der Datei,
+und die zugeordneten Spalten sind in der Tabelle hervorgehoben.
+
+Was dazugehört:
+
+| Teil | Zweck |
+|---|---|
+| Zuordnungsvorschlag | erkennt gängige Spaltennamen, sichtbar und änderbar |
+| Vorlagen (`import_vorlagen`) | dieselbe Liste monatlich, ohne neu zuzuordnen |
+| Vorschau | Zeile für Zeile, ohne etwas zu schreiben |
+| Läufe mit Rückweg (`import_laeufe`) | Werte von vorher, wie bei der Datenpflege (0052) |
+
+**Der Adress-Schlüssel wird bewusst nicht übernommen.** Das Feld ist
+zuordenbar, hat aber keine einzige Erkennungsregel. Entschieden am
+01.01.2027: ArcoTime vergibt die Nummern selbst (0087), der Nutzer spielt
+sie per Script nach Comatic zurück, und künftige Kunden entstehen in
+ArcoTime und wandern mit dem ersten Auftrag hinüber. Die Nummer des
+abgebenden Systems einzuschleppen hat Folgen in zwei Systemen — das ist
+eine Entscheidung, keine Voreinstellung.
+
+**Zwei Fehler hat das Prüfen der eigenen Arbeit gefunden**, beide von der
+Sorte, die nicht auffällt:
+
+*`Number("")` ist 0.* In einer Zahlenspalte wurden alle Nicht-Ziffern
+entfernt; aus „bar" blieb ein leerer String, und daraus wurde die Zahl
+null. Die Zahlungsfrist hätte auf 0 Tagen gestanden, ohne Meldung. Jetzt
+ist ein Wert ohne jede Ziffer keine Zahl, sondern ein Fehler in der
+Vorschau.
+
+*Ein plausibler Vorschlag ist schlimmer als keiner.* Die erste Fassung
+ordnete die Spalte „Adresse1" dem Feld „Zuhanden" zu und liess die Strasse
+leer — weil ein Alias („zuhanden/adresse 1") die Spalte zu sich zog und die
+Ähnlichkeitsregel in beide Richtungen suchte. Die Regel heisst jetzt: Der
+**Spaltenname fängt mit dem Alias an**. Mit der alten Regel fiel auch
+„Vorname" unter den Alias „name".
+
+Gefunden wurden beide mit einer nachgebauten Comatic-Datei gegen die reine
+Logik — Trennung von Strasse und Hausnummer, Zahlen- und Ja/Nein-Erkennung,
+Doppel in der Datei, Doppel im Bestand, CSV mit Semikolon und
+Windows-Umlauten, Eindeutigkeit mitgebrachter Schlüssel.
+
+**Nebenbei behoben:** Auf der Seite Neuigkeiten blieb bei zwanzig Einträgen
+das Etikett leer. In `releases.json` standen die Typen „behoben" und
+„geaendert", die es im Code nie gab — `RELEASE_TYP_LABEL` kennt nur `neu`,
+`verbessert` und `fix`. Ein Nachschlagen, das `undefined` liefert und
+nichts sagt, ist dieselbe Art Fehler wie die 1000-Zeilen-Grenze im Kleinen.
+
+---
+
+## 9. Wie wir arbeiten
 
 - **Deutsch überall** – Variablen, Funktionen, Routen, Spalten, Commit-Texte.
 - **Kommentare erklären das Warum**, gern mit dem Vorfall, der zur Entscheidung
@@ -418,7 +476,7 @@ find .next -name "* [0-9].*" -delete                              # OneDrive-Kop
 
 ---
 
-## 9. Was offen ist
+## 10. Was offen ist
 
 **Zurückgestellt am 21.08.2026: Phase 13 (Angebote, Lieferscheine, Lager).**
 Die Ideensammlung (`phase13-angebote-ideen.md`) und die Comatic-Analyse

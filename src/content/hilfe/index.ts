@@ -9,6 +9,7 @@ import { disposition } from "./disposition";
 import { kalender } from "./kalender";
 import { auswertungen } from "./auswertungen";
 import { exportArtikel } from "./export";
+import { importArtikel } from "./import";
 import { dokumente } from "./dokumente";
 import { mitarbeitende } from "./mitarbeitende";
 import { einstellungen } from "./einstellungen";
@@ -38,6 +39,7 @@ export const ALLE_HILFE_ARTIKEL = [
   ...mitarbeitende,
   ...einstellungen,
   ...abo,
+  ...importArtikel,
   ...exportArtikel,
   ...plattform,
 ];

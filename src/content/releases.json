@@ -1,35 +1,101 @@
 [
   {
+    "version": "1.2.0",
+    "datum": "2027-01-01",
+    "titel": "Adressen importieren",
+    "eintraege": [
+      {
+        "typ": "neu",
+        "text": "**Adressen lassen sich aus einer Excel- oder CSV-Datei übernehmen**, statt sie abzutippen – unter **Import** in der Navigation (nur für Admins). Links wählt ihr die Datei und sagt, welche Spalte welches Feld ist; rechts steht die Datei, damit ihr beim Zuordnen seht, was tatsächlich in der Spalte steht."
+      },
+      {
+        "typ": "neu",
+        "text": "**Die Zuordnung wird vorgeschlagen.** ArcoTime erkennt die gängigen Spaltennamen und füllt die Auswahllisten vor. Der Vorschlag steht sichtbar da und lässt sich Feld für Feld ändern; neben jedem Feld steht ein Beispielwert aus eurer Datei."
+      },
+      {
+        "typ": "neu",
+        "text": "**Eine Zuordnung lässt sich als Vorlage speichern.** Wer dieselbe Liste regelmässig einliest, wählt sie beim nächsten Mal einfach aus."
+      },
+      {
+        "typ": "neu",
+        "text": "**Vor dem Schreiben gibt es eine Prüfung**, Zeile für Zeile: was neu angelegt, was geändert, was übergangen wird und was nicht stimmt. Erst der Knopf danach schreibt etwas."
+      },
+      {
+        "typ": "neu",
+        "text": "**Jeder Import lässt sich rückgängig machen.** Angelegte Adressen werden gelöscht, geänderte auf den Stand von vorher zurückgesetzt. Adressen, an denen inzwischen ein Auftrag hängt, bleiben stehen – und ArcoTime sagt, wie viele das waren."
+      },
+      {
+        "typ": "verbessert",
+        "text": "**Doppelte Zeilen in der Datei werden zusammengefasst.** Exporte aus einer Buchhaltung führen je Auftrag eine Zeile, dieselbe Adresse also mehrfach. Angelegt wird sie einmal."
+      },
+      {
+        "typ": "verbessert",
+        "text": "**Strasse und Hausnummer werden getrennt**, auch wenn die Datei nur eine Spalte hat: Aus „Baselmattweg 45“ wird Strasse und Nr. „Im Winkel“ bleibt ganz im Strassenfeld."
+      },
+      {
+        "typ": "fix",
+        "text": "Auf der Seite Neuigkeiten blieb bei zwanzig Einträgen das Etikett („Neu“, „Behoben“, „Verbessert“) leer, weil zwei Bezeichnungen benutzt wurden, die es im Programm nicht gab."
+      }
+    ]
+  },
+  {
+    "version": "1.1.1",
+    "datum": "2026-12-31",
+    "titel": "Zahlen, die über tausend Zeilen hinausreichen",
+    "eintraege": [
+      {
+        "typ": "fix",
+        "text": "**Die Excel-Datei für die Buchhaltung brach bei 1000 Zeilen ab** – ohne Fehler und ohne dass man es der Datei ansah. Grund war eine Grenze der Datenbankschnittstelle, die stillschweigend nur die ersten 1000 Zeilen herausgibt. Der Export blättert jetzt, bis alles da ist."
+      },
+      {
+        "typ": "fix",
+        "text": "**Das Zeitkonto rechnete zu wenig.** Bei einer Person mit vielen Einträgen fehlten in einem Jahr 38.5 Stunden – knapp eine Arbeitswoche. Dieselbe Ursache: Summiert wurden nur die ersten 1000 Einträge. Gerechnet wird jetzt in der Datenbank statt im Browser, und nebenbei ist es viermal schneller."
+      },
+      {
+        "typ": "fix",
+        "text": "**Die Auswertungen zeigten bei grossen Zeiträumen zu kleine Zahlen.** In einem Beispiel mit 1760 Positionen fehlten 43 Prozent des Umsatzes. Auch hier lag es an der 1000-Zeilen-Grenze; alle betroffenen Stellen sind behoben."
+      },
+      {
+        "typ": "fix",
+        "text": "**Das Team eines Rapports und die Disposition blieben leer.** Eine Tabelle war im August umbenannt worden, der Programmcode zog an dreizehn Stellen nicht mit – und eine fehlgeschlagene Abfrage liefert hier keine Fehlermeldung, sondern nichts. Vier Monate lang hat es niemand gesehen."
+      },
+      {
+        "typ": "neu",
+        "text": "**Jede Adresse bekommt eine eigene Nummer**, fortlaufend ab 10001. Sie geht in den Export zur Buchhaltung mit, damit ein Auftrag dort der bestehenden Adresse zugeordnet wird, statt jedes Mal eine neue anzulegen. Bestehende Adressen haben ihre Nummer nachträglich erhalten; von Hand überschreiben lässt sie sich weiterhin."
+      }
+    ]
+  },
+  {
     "version": "1.1.0",
     "datum": "2026-08-14",
     "titel": "Arbeitsrapporte, Disposition, Mengenartikel und Standorte",
     "eintraege": [
       {
-        "typ": "behoben",
+        "typ": "fix",
         "text": "**Die Meldung beim Timer war falsch.** Wollte man an einer zweiten Position desselben Rapports einen Timer starten, hiess es, es laufe einer „an einem anderen Rapport“. Jetzt unterscheidet die Meldung drei Fälle – dieser Rapport, ein anderer Rapport, die Zeiterfassung – und nennt den Artikel, bei dem der Timer läuft."
       },
       {
-        "typ": "behoben",
+        "typ": "fix",
         "text": "Auf dem Telefon liess sich die Seite seitlich schieben, wodurch der Kopf wegrutschte. Das Dokument bleibt jetzt auf Fensterbreite. Breite Tabellen scrollen weiterhin in ihrem eigenen Rahmen."
       },
       {
-        "typ": "behoben",
+        "typ": "fix",
         "text": "**Der Timer sagte „Ankunft – Timer stoppen“, auch bei einer Beratung.** Die Wörter kamen von dem Fall, der den Timer veranlasst hat – der Fahrzeit. Jetzt heisst es schlicht „Timer starten“ und „Timer stoppen“: Ein Knopf, der eine Zeit misst, sagt nicht voraus, welche Zeit das ist."
       },
       {
-        "typ": "behoben",
+        "typ": "fix",
         "text": "**Das Feld beim Hinzufügen einer Position hiess „Leistung“**, obwohl man dort einen **Artikel** wählt. Es heisst jetzt so, wie der Betrieb den Artikel nennt – auch in der Positionsliste, in der Druckansicht, im PDF und bei den Standardpositionen."
       },
       {
-        "typ": "behoben",
+        "typ": "fix",
         "text": "**Auf dem Telefon liess sich die Seite waagrecht schieben** und der Kopf war links abgeschnitten: Die Knopfreihe einer Position war breiter als der Bildschirm. Sie bricht jetzt um."
       },
       {
-        "typ": "behoben",
+        "typ": "fix",
         "text": "**Positionen liessen sich nicht mehr speichern** („column kp.dienstleistung_id does not exist“). Bei der Umbenennung von Dienstleistungen zu Artikeln ist der Preis-Trigger übersehen worden: Postgres zieht Funktionen beim Umbenennen nicht mit, weil ihr Inhalt Text ist. Behoben, und die Prüfung, die das gefunden hätte, ist jetzt Teil des Vorgehens."
       },
       {
-        "typ": "behoben",
+        "typ": "fix",
         "text": "**Auf dem iPhone überschrieb der rechte Teil der Kopfleiste das Logo.** Die Leiste bricht jetzt um, statt zu überlappen – das hält bei jedem Namen; eine Breite, die für „Demo AG“ passt, bricht bei „Stiftung Tagesheime Allschwil“. Auf dem Telefon entfallen dafür der Name der Organisation (er steht in der Maske darunter), das Wort „Neuigkeiten“ (das Zeichen bleibt) und der Zusatz „(Admin)“."
       },
       {
@@ -65,7 +131,7 @@
         "text": "**Der Zugang steht neben der Navigation** – „Schlüssel Nr. 4 im Kasten links, Code 4711, sonst beim Hauswart klingeln“. Dort, wo er gebraucht wird: in der Minute, in der man ankommt."
       },
       {
-        "typ": "behoben",
+        "typ": "fix",
         "text": "**Die Navigation zielte auf die Anschrift des Kunden statt auf den Einsatzort.** Für einen Betrieb mit mehreren Adressen je Kunde war das der Weg zum falschen Haus – genau der Fehler, den die Standorte beheben sollen."
       },
       {
@@ -105,7 +171,7 @@
         "text": "Zwei Tabellen hiessen fast gleich und bedeuteten Verschiedenes: Die **Mitarbeitenden** an einem Teamrapport und die **externen Adressen** an einem Auftrag. Umbenannt, solange fast keine Daten darin stehen – im Änderungsprotokoll heissen sie jetzt „Rapport – Mitarbeitende“ und „Auftrag – zusätzliche Adresse“."
       },
       {
-        "typ": "behoben",
+        "typ": "fix",
         "text": "Ein neuer Standort liess sich nicht speichern („Could not find the 'notizen' column“), und die Standortliste zeigte 0 Einträge. Beides war **ein** Tippfehler: Die Spalte hiess `notiz`, der Code schrieb und las `notizen`. Mit dem Umbau ist das Feld ganz weggefallen – die Notiz gehört zum Auftrag."
       },
       {
@@ -125,11 +191,11 @@
         "text": "Das rote **„entfernen“ steht in den Kontaktlisten jetzt rechtsbündig** und damit auf jeder Zeile an derselben Stelle. Vorher folgte es direkt dem Wert und wanderte mit dessen Länge – auf einer Maske mit zwölf Zeilen sah das nach Alarm aus."
       },
       {
-        "typ": "behoben",
+        "typ": "fix",
         "text": "**„Person entfernen“ tat nichts.** Bei den Ansprechpersonen eines Kunden stand der Löschknopf innerhalb des Personenformulars – verschachtelte Formulare sind in HTML verboten, der Browser wirft das innere weg, und der Knopf hat danach die Person **gespeichert** statt sie zu löschen. Ohne Rückfrage, ohne Fehlermeldung. Derselbe Fehler steckte in der Spaltenwahl der Zeiterfassung (sie filterte statt zu speichern) und beim Entfernen einer Branchenvorlage im Plattformbereich. Alle drei sind behoben, und ein neues Werkzeug sucht diese Verschachtelung künftig im ganzen Code."
       },
       {
-        "typ": "behoben",
+        "typ": "fix",
         "text": "**Nach dem Speichern blieb die Kundenmaske auf dem Reiter, von dem man kam.** Vorher sprang sie zurück auf „Adresse“ – wer eine Ansprechperson erfasst hatte, landete auf dem Adressformular, hielt das Speichern für gescheitert und erfasste die Person ein zweites Mal. Das gilt jetzt für Ansprechpersonen, Kontakte, Preise, Rabatte und Standorte, auch auf den Fehlerwegen."
       },
       {
@@ -177,7 +243,7 @@
         "text": "Neu unter Einstellungen: **Bezeichnungen**. Jeder Betrieb nennt die Dinge, wie er sie nennt – aus dem Projekt wird ein Auftrag, aus der Anfrage ein Ticket, aus dem Standort eine Liegenschaft. Einzahl, Mehrzahl und Artikel werden hinterlegt (die Mehrzahl lässt sich im Deutschen nicht ableiten, und ohne Artikel stünde auf dem Knopf „Neues Auftrag“). Vorlagen für Handwerk und IT-Dienstleistung setzen alles auf einmal. Wirkt in Navigation, Seitentiteln und auf den Knöpfen; die Struktur bleibt für alle dieselbe."
       },
       {
-        "typ": "behoben",
+        "typ": "fix",
         "text": "Im Rapportformular lassen sich neben „Kunde“ und „Projekt“ jetzt beide direkt anlegen – wie im Anfrage- und im Zeiterfassungsformular. Bisher war der Weg dort verschlossen: Wer einen Rapport für einen neuen Kunden oder für einen Kunden ohne Projekt anlegen wollte, musste die Maske verlassen, den Eintrag unter „Kunden“ oder „Projekte“ erfassen und von vorn beginnen. Die Hilfeseite beschrieb den Weg schon, es gab ihn nur nicht."
       },
       {
@@ -197,7 +263,7 @@
         "text": "Neu unter Export: „Dokumente als ZIP“ – alle hochgeladenen Dateien des Betriebs in einem Archiv, in Ordnern nach Kunde, Projekt, Person, Anfrage, Rapport und Zeiteintrag, mit einer Liste dazu. Damit umfasst der Datenexport neu auch die Dateien und nicht nur ihre Namen."
       },
       {
-        "typ": "behoben",
+        "typ": "fix",
         "text": "Beim Löschen eines Mandanten werden neu auch die hochgeladenen Dateien und das Firmenlogo entfernt. Bisher blieben sie im Speicher liegen, ohne dass eine Zeile noch sagen konnte, wem sie gehören – die Löschzusage aus AGB Ziffer 10 ist damit vollständig eingelöst."
       },
       {
@@ -209,11 +275,11 @@
         "text": "Neu bei den Mitarbeitenden: „Zugangslink senden“. Ist ein Einladungslink abgelaufen oder ein Passwort vergessen, schickt der Admin einen neuen Link – ohne das Konto löschen und neu einladen zu müssen."
       },
       {
-        "typ": "behoben",
+        "typ": "fix",
         "text": "Profile sind jetzt strikt an den eigenen Betrieb gebunden – auch für Arcos. Vorher sahen Arcos-Mitarbeitende fremde Personen in ihren eigenen Auswahllisten; der Zugriff auf fremde Mandanten läuft nun ausschliesslich über den Plattform-Bereich."
       },
       {
-        "typ": "behoben",
+        "typ": "fix",
         "text": "Eine E-Mail-Adresse kann nur zu einem Betrieb gehören. Wird jemand eingeladen, dessen Adresse anderswo schon erfasst ist, sagt ArcoTime das jetzt klar – vorher wurde die Einladung angenommen und die Person landete beim Anmelden im falschen Betrieb."
       },
       {
@@ -517,11 +583,11 @@
         "text": "Neue Lizenzpreise ab 16.08.2026: CHF 15.– je Benutzer und Monat, ab 10 Benutzern 13.–, ab 20 Benutzern 11.– (exkl. MWST). Zusatzmodule: Disposition CHF 49.– je Monat und Organisation, Zeitkonto CHF 4.– je Lizenz. Jahresabo kostet weiterhin zehn Monatspreise."
       },
       {
-        "typ": "geaendert",
+        "typ": "verbessert",
         "text": "Die kostenlose Testphase dauert neu 30 statt 14 Tage. Das Zahlungsmittel wird bei der Registrierung hinterlegt, belastet wird erst danach."
       },
       {
-        "typ": "behoben",
+        "typ": "fix",
         "text": "Die morgendlichen Erinnerungsmails prüfen nur noch die Stunde statt ein Fenster von 30 Minuten. Beim bisherigen Hosting-Tarif löst der Zeitplan nur stundengenau aus – rund die Hälfte der Läufe wäre still ohne Versand abgebrochen."
       },
       {
@@ -541,15 +607,15 @@
         "text": "Die Registrierung verlangt neu die Zustimmung zu AGB und Auftragsbearbeitungsvertrag. Welcher Fassung zugestimmt wurde, wird beim Abo festgehalten."
       },
       {
-        "typ": "behoben",
+        "typ": "fix",
         "text": "Im Registrierungsformular stand unter den Abrechnungsboxen noch die alte Preisstaffel (8.– / 7.–). Der Text wird jetzt aus den hinterlegten Preisen erzeugt und kann nicht mehr davon abweichen."
       },
       {
-        "typ": "geaendert",
+        "typ": "verbessert",
         "text": "ArcoTime läuft neu unter arcotime.ch. Links in Systemmails, die Rückkehr aus der Zahlung und die Kontaktadresse zeigen auf die neue Adresse."
       },
       {
-        "typ": "geaendert",
+        "typ": "verbessert",
         "text": "Systemmails kommen neu von \"ArcoTime <noreply@arcotime.ch>\"; Antworten darauf landen im Support-Postfach. Antworten auf einen versendeten Arbeitsrapport gehen weiterhin an die Organisation, die ihn geschickt hat."
       },
       {

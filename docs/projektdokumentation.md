@@ -152,6 +152,10 @@ Admins können zusätzlich nach Mitarbeitenden filtern und sehen alle Einträge;
 
 Admin-Funktion: Auswahl offener (nicht exportierter) Zeiteinträge und Export als Excel-Datei im für das Buchhaltungssystem Comatic passenden Format. Jeder Export erhält eine Belegnummer je Projekt, die danach automatisch weiterläuft.
 
+### 4.6a Import
+
+Gegenstück zum Export und Admin-Funktion: Adressen aus einer Excel- oder CSV-Datei übernehmen, mit frei wählbarer Zuordnung von Dateispalte zu Datenfeld, Vorschau vor dem Schreiben und Rückweg danach. Ausführlich in Kapitel 16.
+
 ### 4.7 Dokumentenablage
 
 Datei-Uploads (Storage über Supabase) lassen sich an Kunden, Projekte, Anfragen, Zeiteinträge und Mitarbeitende hängen, kategorisiert über frei konfigurierbare Dokument-Kategorien.
@@ -797,3 +801,68 @@ Drei Sätze, die in diesem Zeitraum Fehler gefunden oder verhindert haben und de
 **Was kein Fremdschlüssel erzwingen kann, muss von aussen nachgezählt werden.** „Der Einsatzort eines Auftrags muss ein Standort seines Kunden sein" lässt sich in keiner Bedingung ausdrücken. `scripts/standorte-pruefen.mjs` zählt es nach; `scripts/formulare-pruefen.mjs` sucht verschachtelte Formulare, die in HTML verboten sind und deren Knöpfe schweigend etwas anderes tun.
 
 **Am Gerät prüfen, nicht am Schreibtisch.** Drei der schwierigsten Fehler dieses Umbaus – die überschriebene Kopfleiste, die unbrauchbare Positionstabelle, die falsche Navigationsadresse – waren am Bildschirm nicht zu sehen.
+
+---
+
+## 16. Daten übernehmen: der Import
+
+### 16.1 Warum der Import zum Produkt gehört
+
+Ein Betrieb, der zu ArcoTime wechselt, hat seine Adressen schon — in der Buchhaltung, in Excel, im alten Programm. Sie von Hand abzutippen ist die teuerste Stunde des ganzen Umstiegs und der häufigste Grund, es sein zu lassen. Ein Import ist deshalb keine Bequemlichkeit, sondern eine **Eintrittsbedingung**: Er entscheidet mit darüber, ob aus einem Interessenten ein Kunde wird.
+
+Die Maske liegt unter **Import** in der Navigation, neben dem Export, und ist nur für Admins sichtbar.
+
+### 16.2 Die Maske: links zuordnen, rechts sehen
+
+Links steht die Zuordnung, rechts die Datei. Die Anordnung ist aus einem Grund so: **Wer zuordnet, muss sehen, was in der Spalte steht.** Eine Auswahlliste mit Spaltennamen allein genügt nicht — „Adresse2" sagt nichts, „Baselmattweg 45" sagt alles. Neben jedem Feld steht zusätzlich ein Beispielwert aus der gewählten Spalte, und in der Tabelle rechts sind die zugeordneten Spalten hervorgehoben.
+
+Gelesen werden Excel (.xlsx, .xlsm) und CSV. Bei CSV wird das Trennzeichen erraten — und zwar nur ausserhalb von Anführungszeichen gezählt, sonst gewinnt das Komma in „Muster, Hans" gegen das Semikolon, das die Spalten trennt. Steht im UTF-8-Text ein Ersetzungszeichen, wird die Datei als Windows-Datei noch einmal gelesen; ohne das käme „Z&#65533;rich" in der Datenbank an, und das merkt erst der Kunde im Brief.
+
+### 16.3 Der Vorschlag ist ein Vorschlag
+
+ArcoTime schlägt anhand der Spaltennamen eine Zuordnung vor. Zwei Regeln halten ihn davon ab, schlau danebenzuliegen:
+
+* **Zwei Durchgänge, genau vor ungefähr.** Sonst schnappt „Adresse 1" dem Feld Strasse die Spalte weg, bevor „Zuhanden/Adresse 1" überhaupt an die Reihe kommt.
+* **Ungefähr heisst: Der Spaltenname fängt mit dem Alias an**, nicht „steckt irgendwo drin". Mit der laxeren Regel fiel „Vorname" unter den Alias „name", und der Vorschlag trug den Vornamen ins Feld Name.
+
+Jede Spalte wird höchstens einmal vergeben: Zwei Felder aus derselben Spalte zu füllen ist fast immer ein Irrtum.
+
+Der Vorschlag darf danebenliegen — er steht sichtbar in den Auswahllisten und lässt sich Feld für Feld ändern. **Still danebenliegen darf er nicht**, und genau dagegen sind die beiden Regeln.
+
+### 16.4 Der Adress-Schlüssel wird bewusst nicht übernommen
+
+Das Feld ist zuordenbar, hat aber absichtlich **keine einzige Erkennungsregel**: Eine Spalte „Adress-Schlüssel" in der Datei wird nie von selbst übernommen.
+
+Der Grund ist der Weg, den eine Adresse zwischen ArcoTime und der Buchhaltung nimmt. ArcoTime vergibt jeder Adresse selbst eine kurze Nummer ab 10001 (Kapitel 15 und Migration 0087); sie geht im Export mit und sorgt dort dafür, dass ein Auftrag der bestehenden Adresse zugeordnet wird. Die Nummer des abgebenden Systems hier einzuschleppen wäre eine Entscheidung mit Folgen in zwei Systemen — und damit nichts für eine Voreinstellung.
+
+Wer die alten Nummern behalten will, ordnet die Spalte zu. Dann prüft der Import sie auf Eindeutigkeit: innerhalb der Datei und gegen den Bestand. Ein doppelter Schlüssel ist ein **Fehler**, keine übergangene Doppelzeile — die Datenbank würde ihn ohnehin abweisen, und das muss vorher auffallen.
+
+### 16.5 Was ein Doppel ist
+
+Wiedererkannt wird eine Adresse an **Name, Vorname und PLZ** — oder am Adress-Schlüssel, wenn die Spalte zugeordnet ist. Dann ist der Schlüssel die Identität, und zwei „Muster AG" in 4123 dürfen zwei verschiedene Adressen sein.
+
+Doppel **innerhalb der Datei** werden zusammengefasst. Das ist nicht der Ausnahmefall, sondern der Normalfall: Ein Export aus der Buchhaltung führt je Auftrag eine Zeile, dieselbe Adresse steht dort vier- und fünfmal.
+
+Für Adressen, die es in ArcoTime schon gibt, entscheidet der Anwender: **übergehen** (Vorgabe) oder **aktualisieren**. Aktualisiert wird nur, wo die Datei etwas stehen hat — eine leere Spalte löscht nichts. Deshalb wird Zeile für Zeile geschrieben und nicht in einem Zug: Jede Zeile setzt andere Spalten, und ein gemeinsames Schreiben über alle würde die übrigen mit leeren Werten überschreiben und damit still Daten löschen, die in der Datei bloss nicht vorkamen.
+
+### 16.6 Prüfen, bevor geschrieben wird
+
+Der Knopf **Import prüfen** zeigt Zeile für Zeile, was passieren würde, ohne etwas zu ändern: neu, zu ändern, übergangen, fehlerhaft — Fehler und Änderungen zuoberst, denn wer 500 Zeilen importiert, schaut nicht die ganze Liste durch, sondern das, was auffällt.
+
+Derselbe Code baut die Vorschau und führt den Import aus. Eine Vorschau, die anders rechnet als der Lauf danach, ist keine Vorschau, sondern ein zweites Programm mit demselben Namen.
+
+Fehlerhafte Zeilen werden übergangen, der Rest läuft durch. Eine Zeile ohne Namen geht nicht; Text in einem Zahlenfeld auch nicht. Letzteres hat beim Prüfen der eigenen Arbeit einen Fehler zutage gefördert, der die Sorte Fehler ist, um die es in diesem Projekt immer wieder geht: Aus „bar" wurde durch das Entfernen aller Nicht-Ziffern ein leerer String, und `Number("")` ist **0**. Die Zahlungsfrist hätte auf null Tagen gestanden, ohne dass jemand etwas merkt.
+
+### 16.7 Der Rückweg
+
+Jeder Lauf wird protokolliert — wer, wann, welche Datei, wie viele Adressen — **samt der Werte von vorher**. Dasselbe Muster wie bei der Datenpflege (Kapitel 14), aus demselben Grund: Geschützt wird nicht über Einwilligung, sondern über Rückholbarkeit. Ein Anwender kann nicht beurteilen, ob eine Zuordnung für seine 800 Adressen passt; seine Zustimmung ist schwacher Schutz, ein „rückgängig" ist echter.
+
+Rückgängig heisst: Angelegte Adressen werden gelöscht, geänderte zurückgeschrieben. Eine Ausnahme bleibt stehen — Adressen, an denen inzwischen ein Auftrag, eine Anfrage oder ein Dokument hängt. Sie zu löschen hiesse, diese Arbeit mitzulöschen. ArcoTime nennt danach die Zahl.
+
+### 16.8 Grenzen
+
+Höchstens 10 MB je Datei und 10 000 Zeilen auf einmal. Grössere Bestände laufen in mehreren Dateien — schon Angelegtes wird beim zweiten Durchgang übergangen. Eine alte .xls-Datei wird nicht gelesen; die Meldung sagt, dass Excel sie über „Speichern unter" umwandelt.
+
+Die Datei wird bei jedem Schritt neu hochgeladen und neu gelesen. Das sieht nach doppelter Arbeit aus, ist aber der einzige Weg, der nicht still falsch wird: Würden die zerlegten Zeilen zwischen Browser und Server hin- und hergeschickt, hinge die Richtigkeit des Imports an Daten, die im Browser lagen — und die Obergrenze für die Dateigrösse wäre plötzlich die Obergrenze für eine Server-Aktion.
+
+Importziel ist heute die **Adresse**. Das Gerüst — Datei, Zuordnung, Vorlage, Vorschau, Lauf mit Rückweg — ist zielunabhängig gebaut; ein weiteres Ziel braucht eine Feldliste und seine Prüfungen, nicht eine zweite Maske.

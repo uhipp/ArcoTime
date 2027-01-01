@@ -253,6 +253,11 @@ export default async function AppLayout({
             </Link>
           )}
           {isAdmin && (
+            <Link href="/import" className="hover:text-arcos-navy">
+              Import
+            </Link>
+          )}
+          {isAdmin && (
             <Link href="/export" className="hover:text-arcos-navy">
               Export
             </Link>

@@ -1,0 +1,79 @@
+import type { HilfeArtikel } from "./typen";
+
+export const importArtikel: HilfeArtikel[] = [
+  {
+    slug: "datenimport",
+    titel: "Adressen importieren",
+    kategorie: "Verwaltung (Admin)",
+    stichworte: [
+      "import",
+      "excel",
+      "csv",
+      "adressen",
+      "kunden",
+      "übernahme",
+      "umstieg",
+      "comatic",
+      "zuordnung",
+      "vorlage",
+    ],
+    routen: ["/import"],
+    inhalt: `
+Unter **Import** (nur für Admins sichtbar) übernehmt ihr Adressen aus einer Excel- oder CSV-Datei, statt sie abzutippen. Typischer Fall: Beim Umstieg liegen die Kunden schon in der Buchhaltung oder in einer Liste.
+
+## Wie die Maske aufgebaut ist
+
+Links wählt ihr die Datei und sagt, **welche Spalte welches Feld ist**. Rechts steht die Datei selbst – so seht ihr beim Zuordnen, was tatsächlich in der Spalte steht. Eine Spalte "Adresse2" sagt nichts; "Baselmattweg 45" sagt alles.
+
+## Vorgehen
+
+1. **Datei wählen.** Excel (.xlsx) oder CSV. Die Feldnamen müssen in **Zeile 1** stehen.
+2. **Zuordnung prüfen.** ArcoTime schlägt anhand der Spaltennamen eine Zuordnung vor. Der Vorschlag ist ein Vorschlag: Er steht sichtbar in den Auswahllisten, und neben jedem Feld steht ein Beispielwert aus eurer Datei. Was nicht passt, stellt ihr um; was ihr nicht wollt, setzt ihr auf *nicht übernehmen*.
+3. **Import prüfen.** Zeigt Zeile für Zeile, was passieren würde – ohne etwas zu ändern.
+4. **Importieren.** Erst dieser Knopf schreibt.
+
+## Was zugeordnet werden muss
+
+Pflicht ist allein **Name / Firma**. Alles andere ist freiwillig; nicht zugeordnete Felder bleiben leer oder behalten ihren Standardwert (Land CH, Währung CHF, Zahlungsfrist 30 Tage, Rabatt 0 %, "Ist Kunde" ja).
+
+**Strasse und Hausnummer** führt ArcoTime getrennt. Eine Spalte genügt trotzdem: Eine Hausnummer am Ende wird automatisch abgetrennt – "Baselmattweg 45" wird zu Strasse *Baselmattweg* und Nr. *45*. "Im Winkel" bleibt ganz im Strassenfeld. Führt eure Datei die Nummer in einer eigenen Spalte, ordnet ihr beide zu.
+
+## Der Adress-Schlüssel bleibt in der Regel leer
+
+ArcoTime vergibt jeder Adresse selbst eine kurze, fortlaufende Nummer ab 10001 (siehe [Adressen](/hilfe/kunden)). Diese Nummer geht beim Export in die Buchhaltung mit und sorgt dort dafür, dass ein Auftrag der richtigen Adresse zugeordnet wird statt eine neue anzulegen.
+
+Deshalb ordnet ihr eine Spalte mit den Nummern des alten Systems **normalerweise nicht** zu: Ihr holt euch die ArcoTime-Nummern nach dem Import aus der Adressliste und tragt sie im anderen System als Fremdreferenz nach.
+
+Wer die alten Nummern stattdessen behalten will, ordnet die Spalte zu. Sie müssen dann eindeutig sein – ein doppelter Schlüssel wird in der Prüfung als Fehler angezeigt.
+
+## Adressen, die es schon gibt
+
+Wiedererkannt wird eine Adresse an **Name, Vorname und PLZ** – oder am Adress-Schlüssel, wenn ihr die Spalte zugeordnet habt. Ihr entscheidet, was damit geschieht:
+
+* **Übergehen** (Vorgabe): Nur anlegen, was fehlt. Nichts Bestehendes wird angefasst.
+* **Aktualisieren**: Die Werte aus der Datei werden übernommen – aber nur dort, wo die Datei etwas stehen hat. Eine leere Spalte löscht nichts.
+
+**Doppelte Zeilen in der Datei** werden von selbst zusammengefasst. Das ist der Normalfall bei Exporten aus einer Buchhaltung: Dort steht je Auftrag eine Zeile, dieselbe Adresse also vier- und fünfmal. Angelegt wird sie einmal.
+
+## Fehlerhafte Zeilen
+
+Eine Zeile ohne Namen oder mit Text in einem Zahlenfeld wird in der Prüfung als Fehler angezeigt und **übergangen**; der Rest läuft durch. Wer sie mitnehmen will, korrigiert die Datei und importiert noch einmal – schon Angelegtes wird dann übergangen.
+
+## Zuordnung merken
+
+Wer dieselbe Liste regelmässig einliest, speichert die Zuordnung unter einem Namen als **Vorlage** und wählt sie beim nächsten Mal aus.
+
+## Rückgängig machen
+
+Jeder Import wird protokolliert: wer, wann, welche Datei, wie viele Adressen. Solange er nicht rückgängig gemacht wurde, steht daneben ein Knopf dafür. Angelegte Adressen werden gelöscht, geänderte auf den Stand von vorher zurückgesetzt.
+
+Eine Ausnahme: Adressen, an denen inzwischen ein Auftrag, eine Anfrage oder ein Dokument hängt, **bleiben stehen**. Sie zu löschen hiesse, diese Arbeit mitzulöschen. ArcoTime sagt danach, wie viele das waren.
+
+## Grenzen
+
+Eine Datei darf höchstens 10 MB gross sein, und es werden höchstens 10 000 Zeilen auf einmal gelesen. Grössere Bestände importiert ihr in mehreren Dateien – schon Angelegtes wird beim zweiten Durchgang übergangen.
+
+Eine alte **.xls**-Datei wird nicht gelesen. In Excel einmal über "Speichern unter" als .xlsx oder CSV ablegen.
+`,
+  },
+];
