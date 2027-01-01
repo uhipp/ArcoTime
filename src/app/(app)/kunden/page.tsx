@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
+import { alleZeilen } from "@/lib/alle-zeilen";
 import type { Kunde } from "@/lib/types";
 import { ListenTabelle } from "@/components/listen-tabelle";
 import { SpaltenWahl } from "@/components/spalten-wahl";
@@ -111,25 +112,51 @@ export default async function KundenPage({
   // Wie dieser Betrieb den Bereich nennt (0073).
   const begriffe = await getBegriffe();
 
-  let query = supabase
-    .from("kunden")
-    .select("*")
-    .order("name", { ascending: true });
+  // Seitenweise, bis nichts mehr kommt.
+  //
+  // Vorher stand hier eine Abfrage ohne Grenze – und PostgREST gibt
+  // lautlos höchstens 1000 Zeilen heraus. Bei 27 Adressen fällt das
+  // nicht auf, bei 1200 fehlen 200, ohne dass es jemand der Liste
+  // ansieht. Genau dieser Fehler war am 26.12.2026 im Export, im
+  // Zeitkonto und in den Auswertungen; hier ist er übersehen worden,
+  // weil der Prüfer nur anschlägt, wo heute schon viele Zeilen stehen.
+  //
+  // Sortiert wird weiterhin in der Anwendung (lib/sortierung.ts), und
+  // das bleibt nur richtig, solange wirklich ALLES geladen ist – der
+  // Grund, warum hier geblättert und nicht begrenzt wird.
+  const holeSeite = (von: number, bis: number) => {
+    let query = supabase
+      .from("kunden")
+      .select("*")
+      // Eindeutig sortieren, sonst liefert das Blättern Doppelte und
+      // lässt andere Zeilen aus (siehe lib/alle-zeilen.ts).
+      .order("name", { ascending: true })
+      .order("id", { ascending: true })
+      .range(von, bis);
 
-  // Die Liste IST das Adressbuch: Sie hält Kunden UND Adressen ohne
-  // Kundenrolle – Eigentümer, Architekten, Ämter. Der Filter macht aus einer
-  // Liste drei Sichten, ohne die Daten zu trennen (0083).
-  if (nur === "kunden") query = query.eq("ist_kunde", true);
-  if (nur === "adressen") query = query.eq("ist_kunde", false);
+    // Die Liste IST das Adressbuch: Sie hält Kunden UND Adressen ohne
+    // Kundenrolle – Eigentümer, Architekten, Ämter. Der Filter macht aus
+    // einer Liste drei Sichten, ohne die Daten zu trennen (0083).
+    if (nur === "kunden") query = query.eq("ist_kunde", true);
+    if (nur === "adressen") query = query.eq("ist_kunde", false);
 
-  if (q) {
-    query = query.or(
-      `name.ilike.%${q}%,vorname.ilike.%${q}%,ort.ilike.%${q}%,adress_schluessel.ilike.%${q}%`
-    );
-  }
+    if (q) {
+      query = query.or(
+        `name.ilike.%${q}%,vorname.ilike.%${q}%,ort.ilike.%${q}%,adress_schluessel.ilike.%${q}%`
+      );
+    }
+    return query;
+  };
 
-  const { data, error } = await query;
-  const kunden = sortiere((data as Kunde[] | null) ?? [], SPALTEN, sort, richtung);
+  const { daten, fehler: ladeFehler } = await alleZeilen<Kunde>(
+    holeSeite as unknown as (
+      von: number,
+      bis: number
+    ) => PromiseLike<{ data: Kunde[] | null; error: { message: string } | null }>,
+    { schluessel: (k) => k.id }
+  );
+  const error = ladeFehler ? { message: ladeFehler } : null;
+  const kunden = sortiere(daten, SPALTEN, sort, richtung);
 
   const { sichtbar, gewaehlt } = await sichtbareSpalten("kunden", SPALTEN);
 

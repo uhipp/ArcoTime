@@ -72,6 +72,17 @@ function reiterListe(begriffe: Begriffe, standorteAktiv: boolean) {
   return standorteAktiv ? alle : alle.filter((r) => r.name !== "standorte");
 }
 
+/**
+ * Wie viele Adressen links stehen.
+ *
+ * Eine bewusste Grenze und keine vergessene: Die Liste ist zum
+ * Umschalten da, nicht zum Durchblättern eines Bestands von
+ * zehntausend. Darunter steht, wie viele es insgesamt sind, und die
+ * gewählte Adresse wird immer dazugenommen – auch wenn sie
+ * alphabetisch weiter hinten liegt.
+ */
+const LISTE_LINKS = 300;
+
 export default async function KundeDetailPage({
   params,
   searchParams,
@@ -84,20 +95,42 @@ export default async function KundeDetailPage({
   const { error, standort: standortWahl, q, von, bis, projekt_id } = p;
   const supabase = await createClient();
 
-  const [profile, begriffe, { data: kunde }] = await Promise.all([
-    getCurrentProfile(),
-    getBegriffe(),
-    supabase.from("kunden").select("*").eq("id", id).single(),
-  ]);
+  // Die Liste links: nur was eine zweizeilige Zeile braucht. Gesucht wird
+  // von vorn – „Bür“ findet Bürgi, nicht jeden Text mit „bür“ darin.
+  let listeQuery = supabase
+    .from("kunden")
+    .select("id, name, vorname, plz, ort, ist_kunde", { count: "exact" })
+    .order("name")
+    .limit(LISTE_LINKS);
+  if (q) {
+    listeQuery = listeQuery.or(`name.ilike.${q}%,vorname.ilike.${q}%,ort.ilike.${q}%`);
+  }
+
+  // Alles, was nicht voneinander abhängt, NEBENEINANDER.
+  //
+  // Gemessen am 02.01.2027: Eine Abfrage an die Datenbank in Zürich
+  // kostet rund 35 ms, fast nur Laufzeit – bei zwölf Adressen genauso
+  // wie bei zwölftausend. Was der Anwender als „einen Moment" spürt,
+  // ist nicht die Datenmenge, sondern die Zahl der Abfragen
+  // hintereinander. Vorher waren Adresse, Ortsebene und Liste drei
+  // Wartezeiten nacheinander, jetzt sind es eine.
+  const [profile, begriffe, { data: kunde }, ortsebene, { data: liste, count: bestand }] =
+    await Promise.all([
+      getCurrentProfile(),
+      getBegriffe(),
+      supabase.from("kunden").select("*").eq("id", id).single(),
+      // Der Schalter ist mehr als eine Anzeigefrage: Er kann erst wahr
+      // sein, wenn 0076 gelaufen ist. Deshalb hängt auch die Einbettung
+      // des Einsatzorts unten daran – vor der Migration gibt es die
+      // Spalte nicht, und eine Abfrage, die sie erwähnt, käme leer
+      // zurück. Eine leere Auftragsliste, die „noch kein Auftrag
+      // erfasst" behauptet, wäre schlimmer als ein fehlender Ort.
+      standorteAktiv(),
+      listeQuery,
+    ]);
 
   if (!kunde) notFound();
 
-  // Der Schalter ist mehr als eine Anzeigefrage: Er kann erst wahr sein, wenn
-  // 0076 gelaufen ist. Deshalb hängt auch die Einbettung des Einsatzorts unten
-  // daran – vor der Migration gibt es die Spalte nicht, und eine Abfrage, die
-  // sie erwähnt, käme leer zurück. Eine leere Auftragsliste, die „noch kein
-  // Auftrag erfasst" behauptet, wäre schlimmer als ein fehlender Ort.
-  const ortsebene = await standorteAktiv();
   const reiter = reiterListe(begriffe, ortsebene);
   const aktiv: ReiterName = reiter.some((r) => r.name === p.reiter)
     ? (p.reiter as ReiterName)
@@ -105,17 +138,23 @@ export default async function KundeDetailPage({
 
   const istAdmin = darf(profile, "kunden.loeschen");
 
-  // Die Liste links: nur was eine zweizeilige Zeile braucht. Gesucht wird
-  // von vorn – „Bür“ findet Bürgi, nicht jeden Text mit „bür“ darin.
-  let listeQuery = supabase
-    .from("kunden")
-    .select("id, name, vorname, plz, ort, ist_kunde")
-    .order("name")
-    .limit(300);
-  if (q) {
-    listeQuery = listeQuery.or(`name.ilike.${q}%,vorname.ilike.${q}%,ort.ilike.${q}%`);
-  }
-  const { data: liste } = await listeQuery;
+  // Die gewählte Adresse MUSS in der Liste links stehen, auch wenn sie
+  // alphabetisch hinter den ersten 300 liegt oder die Suche sie
+  // ausschliesst. Sonst sitzt man in einer Maske und sieht links nicht,
+  // wo man ist – und der Weg zurück führt nur über die ganze Liste.
+  const listeMitGewaehlter = (liste ?? []).some((z) => z.id === kunde.id)
+    ? (liste ?? [])
+    : [
+        {
+          id: kunde.id,
+          name: kunde.name,
+          vorname: kunde.vorname,
+          plz: kunde.plz,
+          ort: kunde.ort,
+          ist_kunde: kunde.ist_kunde,
+        },
+        ...(liste ?? []),
+      ];
 
   const kundeName = `${kunde.vorname ? `${kunde.vorname} ` : ""}${kunde.name}`;
   const basis = `/kunden/${id}`;
@@ -181,7 +220,7 @@ export default async function KundeDetailPage({
             <input type="hidden" name="reiter" value={aktiv} />
           </form>
           <ul className="flex-1 min-h-0 overflow-y-auto divide-y">
-            {(liste ?? []).map((k) => {
+            {listeMitGewaehlter.map((k) => {
               const gewaehlt = k.id === id;
               return (
                 <li key={k.id}>
@@ -207,9 +246,18 @@ export default async function KundeDetailPage({
                 </li>
               );
             })}
-            {(liste ?? []).length === 0 && (
+            {listeMitGewaehlter.length === 0 && (
               <li className="px-3 py-4 text-xs text-gray-400">
                 Kein Treffer. Die Suche greift von vorn – „Bür“ findet Bürgi.
+              </li>
+            )}
+            {/* Eine Liste, die abschneidet, ohne es zu sagen, ist die
+                schlimmste Sorte Liste: Man sucht die fehlende Adresse bei
+                sich selbst. Also steht da, wie viele von wie vielen. */}
+            {(bestand ?? 0) > listeMitGewaehlter.length && (
+              <li className="px-3 py-3 text-xs text-gray-500 bg-gray-50">
+                {listeMitGewaehlter.length} von {(bestand ?? 0).toLocaleString("de-CH")}{" "}
+                {q ? "Treffern" : "Adressen"} – für die übrigen oben suchen.
               </li>
             )}
           </ul>

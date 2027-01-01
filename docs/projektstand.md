@@ -1,6 +1,6 @@
 # ArcoTime – Projektstand
 
-Lebendes Dokument. Letzte Nachführung: **01.01.2027.**
+Lebendes Dokument. Letzte Nachführung: **02.01.2027.**
 Es beantwortet drei Fragen: Wo stehen wir, wie arbeiten wir, was ist offen.
 
 ---
@@ -496,7 +496,78 @@ nichts sagt, ist dieselbe Art Fehler wie die 1000-Zeilen-Grenze im Kleinen.
 
 ---
 
-## 9. Wie wir arbeiten
+## 9. Was am 02.01.2027 entstanden ist: wie es bei 10'000 Adressen aussieht
+
+Frage des Nutzers nach dem ersten echten Import: 27 Adressen stehen in
+der Liste, und der Wechsel von einer zur anderen dauert schon einen
+Moment. Wie ist das bei 10'000 Kunden?
+
+**Gemessen zuerst.** Eine Abfrage an die Datenbank in Zürich kostet
+rund **35 ms**, und zwar fast nur Laufzeit: Die Liste aller Adressen
+dauert genauso lang wie die Abfrage einer einzigen. Bei dieser
+Datenmenge arbeitet die Datenbank nicht, sie antwortet nur.
+
+Damit ist der spürbare Moment erklärt – und es ist nicht die
+Datenmenge, sondern die **Zahl der Abfragen hintereinander**. Die
+Navigationsleiste lud Nachfrist, Wiedervorlagen, offene Rapporte und
+laufenden Timer nacheinander, obwohl keine von der anderen abhängt; die
+Adressmaske holte Adresse, Ortsebene und Liste ebenfalls nacheinander.
+Sieben Wartezeiten, wo drei genügen.
+
+| | Median je Adresswechsel |
+|---|---|
+| vorher | 459 ms |
+| nachher | 365 ms |
+
+Gemessen über acht Adressen auf dem Entwicklungsserver, zweiter
+Durchgang ohne Kompilierung. Im Betrieb ist beides schneller, das
+Verhältnis bleibt.
+
+**Was mit dem Bestand wirklich wächst**, und was deshalb behoben wurde:
+
+*Es gab keinen Index für die Sortierung.* `kunden` hatte nur
+`idx_kunden_organisation(organisation_id)`. Jede Liste sortiert nach
+`name`, also holte Postgres alle Adressen des Mandanten, sortierte sie
+und nahm die ersten 300 – bei jedem Klick. Bei 27 Zeilen ist das
+nichts, bei 10'000 ein Sortierlauf über 10'000 Zeilen, immer wieder.
+Migration 0089 legt `(organisation_id, name)` an, dasselbe für die
+Aufträge.
+
+*Die ganze Adressliste `/kunden` las ohne Grenze.* Das ist der
+1000-Zeilen-Fehler vom 26.12.2026, hier übersehen. Bei 1200 Adressen
+hätten 200 gefehlt, ohne dass die Liste es sagt. Jetzt wird geblättert
+(`alleZeilen`), womit auch die Sortierung in der Anwendung wieder
+stimmt – sie setzt voraus, dass alles geladen ist.
+
+*Die Liste links zeigt die gewählte Adresse immer.* Sie ist auf 300
+begrenzt, was richtig ist – aber wer eine Adresse öffnet, die
+alphabetisch dahinter liegt oder von der Suche ausgeschlossen wird, sah
+links nicht mehr, wo er steht. Jetzt wird sie vorangestellt, und
+darunter steht „300 von 10'240 – für die übrigen oben suchen".
+
+**Warum der Prüfer das nicht gefunden hat.** `scripts/abfragen-pruefen.mjs`
+bewertet eine unbegrenzte Abfrage nach der Zeilenzahl, die heute in der
+Tabelle steht – ausdrücklich, um keine Handliste „das wächst, das
+nicht" zu pflegen. `kunden` hat über beide Mandanten 39 Zeilen, also
+galt die Stelle als unbedenklich.
+
+Die Annahme stimmt in einem laufenden System nicht: Die Zeilenzahl von
+heute sagt nichts über den ersten Kunden mit zehntausend Adressen. Der
+Prüfer kann das nicht wissen – aber er darf keine Entwarnung geben, die
+er nicht geben kann. Er meldet die übrigen Fundstellen jetzt als das,
+was sie sind: klein heute, nicht geprüft für morgen.
+
+**Offen und nur mit Last messbar:** Die RLS-Regeln rufen
+`current_organisation_id()` unverpackt auf, also je Zeile statt einmal
+je Abfrage (`(select current_organisation_id())` wäre die Fassung, die
+Postgres einmal auswertet). Bei 10'000 Zeilen je Abfrage ist das der
+nächste Kandidat. `scripts/adresslast.mjs` legt dafür einen Mandanten
+mit beliebig vielen Adressen an und misst – ausgeführt ist es noch
+nicht.
+
+---
+
+## 10. Wie wir arbeiten
 
 - **Deutsch überall** – Variablen, Funktionen, Routen, Spalten, Commit-Texte.
 - **Kommentare erklären das Warum**, gern mit dem Vorfall, der zur Entscheidung
@@ -551,6 +622,7 @@ node scripts/formulare-pruefen.mjs                                # verschachtel
 node scripts/zeitzone-pruefen.mjs                                 # Serverzeit statt Schweizer Zeit
 node --env-file=.env.local scripts/abfragen-pruefen.mjs           # Abfragen über 1000 Zeilen, fehlende Tabellen
 node --env-file=.env.local scripts/lastprobe.mjs --anlegen        # Mandant mit echter Datenmenge
+node --env-file=.env.local scripts/adresslast.mjs --anlegen      # Mandant mit vielen Adressen
 node scripts/datenmodell-diagramm.mjs ziel.pdf                    # A3-Datenmodell
 python3 scripts/testprotokoll.py ziel.xlsx                        # Testprotokoll
 bash scripts/dokumente-erzeugen.sh "$ONEDRIVE/ArcoSoftware"       # Doku und Flyer
@@ -559,7 +631,7 @@ find .next -name "* [0-9].*" -delete                              # OneDrive-Kop
 
 ---
 
-## 10. Was offen ist
+## 11. Was offen ist
 
 **Zurückgestellt am 21.08.2026: Phase 13 (Angebote, Lieferscheine, Lager).**
 Die Ideensammlung (`phase13-angebote-ideen.md`) und die Comatic-Analyse

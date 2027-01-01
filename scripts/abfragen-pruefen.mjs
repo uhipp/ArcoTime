@@ -253,6 +253,27 @@ for (const [tabelle, stellen] of sortiert) {
 console.log(
   `\n${dringend} Fundstelle(n) an Tabellen, die die Grenze erreichen oder erreichen können.`
 );
+
+// Und der Satz, ohne den die Null oben falsch gelesen wird.
+//
+// Gelernt am 02.01.2027: Die Adressliste /kunden las `kunden` ohne
+// Grenze und stand hier trotzdem als unbedenklich – weil in BEIDEN
+// Mandanten zusammen 39 Adressen stehen. Für einen Betrieb mit 10'000
+// Adressen wäre die Liste bei 1000 abgeschnitten gewesen, lautlos.
+//
+// Die Zeilenzahl von heute ist in einem laufenden System kein Mass für
+// morgen. Der Prüfer kann das nicht wissen; er kann es nur sagen,
+// statt „0" zu melden und damit Entwarnung zu geben, die er nicht
+// geben darf.
+if (treffer.length > dringend) {
+  console.log(
+    `${treffer.length - dringend} weitere stehen an Tabellen, die HEUTE klein sind.\n` +
+      `Das ist kein Freibrief: Die Zeilenzahl von heute sagt nichts über den\n` +
+      `ersten Kunden mit zehntausend Adressen. Wo eine Liste mit dem Betrieb\n` +
+      `wächst, gehört eine Begrenzung oder ein Blättern hin – oder ein\n` +
+      `"// abfrage-ok:" mit dem Grund, warum sie klein bleibt.`
+  );
+}
 if (unklar) console.log(`${unklar} Kette(n) konnte das Skript nicht sicher einordnen.`);
 if (fehlend.length) console.log(`${fehlend.length} Tabelle(n) aus dem Code gibt es in der Datenbank nicht.`);
 process.exit(dringend > 0 || unklar > 0 || fehlend.length > 0 ? 1 : 0);

@@ -1,5 +1,28 @@
 [
   {
+    "version": "1.2.1",
+    "datum": "2027-01-02",
+    "titel": "Schneller umschalten, und Listen, die nicht abschneiden",
+    "eintraege": [
+      {
+        "typ": "verbessert",
+        "text": "**Der Wechsel von einer Adresse zur nächsten geht schneller.** Die Navigationsleiste und die Adressmaske holten ihre Angaben nacheinander, obwohl keine von der anderen abhängt – sieben Wartezeiten, wo drei genügen. Gemessen: 459 ms vorher, 365 ms nachher."
+      },
+      {
+        "typ": "fix",
+        "text": "**Die Adressliste hätte ab 1000 Einträgen stillschweigend abgeschnitten.** Derselbe Fehler wie Ende Dezember im Export und im Zeitkonto, hier übersehen: Die Datenbankschnittstelle gibt lautlos höchstens 1000 Zeilen heraus. Jetzt wird geblättert, bis alles da ist. Bei heutigen Beständen war nichts betroffen."
+      },
+      {
+        "typ": "fix",
+        "text": "**Die gewählte Adresse steht jetzt immer in der Liste links** – auch wenn sie alphabetisch hinter den ersten 300 liegt oder die Suche sie ausschliesst. Vorher sass man in der Maske und sah links nicht mehr, wo man ist. Darunter steht neu, wie viele von wie vielen Adressen die Liste zeigt."
+      },
+      {
+        "typ": "verbessert",
+        "text": "Die Datenbank sortiert Adressen und Aufträge jetzt über einen Index. Bei kleinen Beständen merkt das niemand; bei einigen tausend Adressen war es bisher bei jedem Klick ein Sortierlauf über den ganzen Bestand."
+      }
+    ]
+  },
+  {
     "version": "1.2.0",
     "datum": "2027-01-01",
     "titel": "Adressen importieren",

@@ -41,48 +41,62 @@ export default async function AppLayout({
   // Nachfrist nach Vertragsende (AGB Ziffer 10): lesen ja, erfassen nein.
   // Der Hinweis steht über ALLEN Seiten und nicht nur auf einer – wer in
   // dieser Zeit hereinkommt, soll nicht erst durch einen fehlgeschlagenen
-  // Speicherversuch erfahren, woran er ist.
-  const nachfristBis = await ladeNachfrist(organisation?.id);
+  // Speicherversuch erfahren, woran er ist. Geladen wird sie unten,
+  // gemeinsam mit den Zählern.
 
-  // Zähler für fällige Wiedervorlagen direkt in der Navigation, damit man
-  // sie sofort sieht statt sie nur auf der Übersichtsseite zu entdecken.
+  // Die drei Zähler der Navigation – NEBENEINANDER, nicht nacheinander.
+  //
+  // Gemessen am 02.01.2027: Eine Abfrage an die Datenbank in Zürich
+  // kostet rund 35 ms, fast nur Laufzeit. Die Arbeit an den Daten ist
+  // nicht der Punkt; die ANZAHL der Abfragen hintereinander ist es.
+  // Nacheinander waren diese drei plus die Nachfrist vier Wartezeiten
+  // auf jeder Seite, die der Anwender öffnet – gegen 35 ms, wenn sie
+  // gleichzeitig laufen. Keine hängt vom Ergebnis der anderen ab.
   const supabase = await createClient();
-  const { count: faelligeWiedervorlagen } = profile
-    ? await supabase
-        .from("anfragen")
-        .select("id", { count: "exact", head: true })
-        .eq("zugewiesen_an", profile.id)
-        .neq("status", "erledigt")
-        .not("wiedervorlage_am", "is", null)
-        .lte("wiedervorlage_am", heuteIso())
-    : { count: 0 };
-
-  // Offene Rapporte vergangener Tage – dieselbe Überlegung wie oben und
-  // dieselbe Auswahl wie in der täglichen Erinnerungsmail: Ein offener
-  // Rapport ist unverrechnete Arbeit, und niemand vermisst etwas, das
-  // nirgends steht. Nur die eigenen: Erinnern lässt sich sinnvoll nur,
-  // wer abschliessen darf.
-  const { count: offeneRapporte } = profile
-    ? await supabase
-        .from("rapporte")
-        .select("id", { count: "exact", head: true })
-        .eq("mitarbeiter_id", profile.id)
-        .eq("status", "offen")
-        .lt("datum", heuteIso())
-    : { count: 0 };
-
-  // Ein laufender Timer muss unübersehbar sein – der vergessene Timer vom
-  // Freitagabend ist sonst der erste Supportfall. Der Zähler steht dort,
-  // wo der Timer läuft: am Rapport oder in der Zeiterfassung.
-  const { data: laufenderTimer } = profile
-    ? await supabase
-        .from("zeiteintraege")
-        .select("id, rapport_id")
-        .eq("mitarbeiter_id", profile.id)
-        .not("timer_gestartet_um", "is", null)
-        .limit(1)
-        .maybeSingle()
-    : { data: null };
+  const [
+    nachfristBis,
+    { count: faelligeWiedervorlagen },
+    { count: offeneRapporte },
+    { data: laufenderTimer },
+  ] = await Promise.all([
+    ladeNachfrist(organisation?.id),
+    // Fällige Wiedervorlagen direkt in der Navigation, damit man sie
+    // sofort sieht statt sie nur auf der Übersichtsseite zu entdecken.
+    profile
+      ? supabase
+          .from("anfragen")
+          .select("id", { count: "exact", head: true })
+          .eq("zugewiesen_an", profile.id)
+          .neq("status", "erledigt")
+          .not("wiedervorlage_am", "is", null)
+          .lte("wiedervorlage_am", heuteIso())
+      : Promise.resolve({ count: 0 }),
+    // Offene Rapporte vergangener Tage – dieselbe Überlegung wie oben und
+    // dieselbe Auswahl wie in der täglichen Erinnerungsmail: Ein offener
+    // Rapport ist unverrechnete Arbeit, und niemand vermisst etwas, das
+    // nirgends steht. Nur die eigenen: Erinnern lässt sich sinnvoll nur,
+    // wer abschliessen darf.
+    profile
+      ? supabase
+          .from("rapporte")
+          .select("id", { count: "exact", head: true })
+          .eq("mitarbeiter_id", profile.id)
+          .eq("status", "offen")
+          .lt("datum", heuteIso())
+      : Promise.resolve({ count: 0 }),
+    // Ein laufender Timer muss unübersehbar sein – der vergessene Timer
+    // vom Freitagabend ist sonst der erste Supportfall. Der Zähler steht
+    // dort, wo der Timer läuft: am Rapport oder in der Zeiterfassung.
+    profile
+      ? supabase
+          .from("zeiteintraege")
+          .select("id, rapport_id")
+          .eq("mitarbeiter_id", profile.id)
+          .not("timer_gestartet_um", "is", null)
+          .limit(1)
+          .maybeSingle()
+      : Promise.resolve({ data: null }),
+  ]);
 
   const timerAmRapport = Boolean(laufenderTimer?.rapport_id);
   const timerInZeiterfassung = Boolean(laufenderTimer && !laufenderTimer.rapport_id);
