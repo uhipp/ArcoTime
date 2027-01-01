@@ -702,7 +702,13 @@ function Pruefergebnis({
                     {ort && <span className="block text-xs text-gray-400">{ort}</span>}
                   </td>
                   <td className="px-3 py-1.5 text-xs text-gray-500">
-                    {"grund" in b ? b.grund : ""}
+                    {"grund" in b ? (
+                      b.grund
+                    ) : b.hinweis ? (
+                      <span className="text-amber-700">{b.hinweis}</span>
+                    ) : (
+                      ""
+                    )}
                   </td>
                 </tr>
               );

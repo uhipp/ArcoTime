@@ -43,8 +43,9 @@ export type VorhandeneAdresse = {
 };
 
 export type Befund =
-  | { art: "neu"; werte: Adresswerte }
-  | { art: "aktualisieren"; werte: Adresswerte; treffer: VorhandeneAdresse }
+  /** `hinweis`: eine ähnlich heissende Adresse gibt es schon – geprüft wird vom Anwender. */
+  | { art: "neu"; werte: Adresswerte; hinweis?: string }
+  | { art: "aktualisieren"; werte: Adresswerte; treffer: VorhandeneAdresse; hinweis?: string }
   | { art: "uebersprungen"; grund: string; treffer?: VorhandeneAdresse }
   | { art: "fehler"; grund: string };
 
@@ -122,23 +123,68 @@ export function alsJaNein(text: string): boolean | null {
   return null;
 }
 
-/** Vergleichsform für die Dublettensuche: klein, ohne Akzente, ohne Satzzeichen. */
+/**
+ * Vergleichsform für die Dublettensuche: klein, ohne Satz- und
+ * Leerzeichen, und mit deutscher Umschrift der Umlaute.
+ *
+ * Die Umschrift ist der Punkt. Zwei Systeme schreiben denselben Betrieb
+ * verschieden: hier mit Umlaut, dort ausgeschrieben — „Grüninger AG"
+ * gegen „Grueninger AG". Würde nur der Akzent entfernt (NFD), ergäbe
+ * das „gruninger" gegen „grueninger", und die Adresse würde ein zweites
+ * Mal angelegt. Am 01.01.2027 ist genau das beim ersten Lauf mit echten
+ * Daten passiert. Deshalb erst ä/ö/ü/ß ausschreiben, dann die übrigen
+ * Akzente entfernen — damit fällt „Genève"/„Geneve" ebenfalls zusammen.
+ */
 export function vergleichsform(text: string | null | undefined): string {
   return (text ?? "")
     .toLowerCase()
+    .replace(/ä/g, "ae")
+    .replace(/ö/g, "oe")
+    .replace(/ü/g, "ue")
+    .replace(/ß/g, "ss")
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "")
-    .replace(/ß/g, "ss")
     .replace(/[^a-z0-9]/g, "");
 }
 
-/** Der Schlüssel, an dem eine Adresse wiedererkannt wird: Name, Vorname, PLZ. */
+/**
+ * Woran eine Adresse wiedererkannt wird: an Name und Vorname.
+ *
+ * Die PLZ gehört BEWUSST nicht in diesen Schlüssel, sondern entscheidet
+ * erst, wenn mehrere Adressen gleich heissen. Grund: Sie fehlt öfter,
+ * als man denkt. Beim ersten Lauf mit echten Daten hatte ein Drittel
+ * des Bestands keine — und jede davon wäre beim Import ein zweites Mal
+ * angelegt worden, obwohl Name
+ * und Vorname auf das Zeichen genau stimmten. Ein Feld, das auf einer
+ * Seite leer ist, darf einen Treffer nicht verhindern; es darf ihn nur
+ * entscheiden, wenn es etwas zu entscheiden gibt.
+ */
 export function adressSchluesselFuerVergleich(
   name: string | null | undefined,
-  vorname: string | null | undefined,
-  plz: string | null | undefined
+  vorname: string | null | undefined
 ): string {
-  return `${vergleichsform(name)}|${vergleichsform(vorname)}|${vergleichsform(plz)}`;
+  return `${vergleichsform(name)}|${vergleichsform(vorname)}`;
+}
+
+/**
+ * Ähnlich genug, um es dem Anwender zu zeigen – nicht ähnlich genug, um
+ * danach zu handeln.
+ *
+ * Wo der Name sich unterscheidet („Muster Meisterhaft" hier, „Muster AG"
+ * dort), kann und soll ArcoTime nicht raten. Aber es darf nicht so tun,
+ * als gäbe es nichts: Ein stumm ein zweites Mal angelegter Kunde ist
+ * genau das Problem, das dieser Import lösen soll. Also steht der
+ * Verdacht in der Vorschau, und der Anwender entscheidet.
+ */
+export function aehnlicherName(a: string, b: string): boolean {
+  if (!a || !b) return false;
+  if (a === b) return true;
+  if (a.length >= 5 && b.length >= 5 && (a.startsWith(b) || b.startsWith(a))) return true;
+  // Gemeinsamer Anfang von mindestens fünf Zeichen: „rewag…" gegen
+  // „rewag…". Kürzer wäre Zufall – „bau" trifft jede zweite Firma.
+  let i = 0;
+  while (i < a.length && i < b.length && a[i] === b[i]) i++;
+  return i >= 5;
 }
 
 // ---------------------------------------------------------------------
@@ -273,14 +319,6 @@ export function baueImportplan(
   const felder = ZIELE.adressen.felder;
   const spaltenIndex = new Map(datei.spalten.map((s, i) => [s, i]));
 
-  // Bestand einmal indexieren statt je Zeile zu suchen: Bei 500 Zeilen
-  // und 800 Adressen wären das 400'000 Vergleiche.
-  const nachVergleich = new Map<string, VorhandeneAdresse>();
-  for (const a of vorhandene) {
-    const k = adressSchluesselFuerVergleich(a.name, a.vorname, a.plz);
-    if (!nachVergleich.has(k)) nachVergleich.set(k, a);
-  }
-
   // Ist die Schlüsselspalte zugeordnet, ist SIE die Identität – dann
   // dürfen zwei „Muster AG" in 4123 zwei verschiedene Adressen sein.
   const schluesselZugeordnet = Boolean(zuordnung.adress_schluessel);
@@ -289,7 +327,39 @@ export function baueImportplan(
     if (a.adress_schluessel) nachSchluessel.set(a.adress_schluessel.trim(), a);
   }
 
+  // Bestand einmal indexieren statt je Zeile zu suchen: Bei 500 Zeilen
+  // und 800 Adressen wären das 400'000 Vergleiche. Mehrere Adressen
+  // können gleich heissen – dann entscheidet die PLZ.
+  const nachName = new Map<string, VorhandeneAdresse[]>();
+  for (const a of vorhandene) {
+    const k = adressSchluesselFuerVergleich(a.name, a.vorname);
+    const liste = nachName.get(k);
+    if (liste) liste.push(a);
+    else nachName.set(k, [a]);
+  }
+
+  /** Die eine bestehende Adresse zu dieser Zeile – oder keine. */
+  function sucheTreffer(
+    name: string,
+    vorname: string | null,
+    plz: string | null
+  ): { treffer?: VorhandeneAdresse; mehrdeutig?: boolean } {
+    const kandidaten = nachName.get(adressSchluesselFuerVergleich(name, vorname));
+    if (!kandidaten || kandidaten.length === 0) return {};
+    if (kandidaten.length === 1) return { treffer: kandidaten[0] };
+
+    // Gleich heissende Adressen: Jetzt entscheidet die PLZ – und nur
+    // dann, wenn sie genau eine davon meint.
+    const mitPlz = kandidaten.filter((k) => vergleichsform(k.plz) === vergleichsform(plz));
+    if (mitPlz.length === 1) return { treffer: mitPlz[0] };
+    return { mehrdeutig: true };
+  }
+
   const inDieserDatei = new Map<string, number>();
+  // Eine bestehende Adresse darf nur EINE Zeile der Datei bekommen.
+  // Ohne das würden zwei gleich heissende Zeilen dieselbe Adresse
+  // aktualisieren, und die zweite überschriebe die erste.
+  const schonZugeordnet = new Map<string, number>();
   const zeilen: GeplanteZeile[] = [];
   let neu = 0;
   let aktualisieren = 0;
@@ -315,16 +385,20 @@ export function baueImportplan(
     const anzeige = [werte.vorname, werte.name].filter(Boolean).join(" ").trim() || `Zeile ${nummer}`;
 
     // Woran diese Zeile wiedererkannt wird: am mitgebrachten Schlüssel,
-    // wenn einer zugeordnet UND gefüllt ist, sonst an Name, Vorname, PLZ.
+    // wenn einer zugeordnet UND gefüllt ist, sonst an Name und Vorname.
     const mitgebracht = schluesselZugeordnet
       ? String(werte.adress_schluessel ?? "").trim()
       : "";
-    const namensschluessel = adressSchluesselFuerVergleich(
-      werte.name as string,
-      werte.vorname as string | null,
-      werte.plz as string | null
-    );
-    const k = mitgebracht ? `s:${mitgebracht}` : `n:${namensschluessel}`;
+    const name = werte.name as string;
+    const vorname = (werte.vorname as string | null) ?? null;
+    const plz = (werte.plz as string | null) ?? null;
+
+    // Innerhalb der Datei zählt die PLZ mit: Zwei „Muster AG" in zwei
+    // Orten sind zwei Kunden, auch wenn sie gleich heissen. Gegen den
+    // BESTAND gilt das nicht – dort fehlt die PLZ womöglich.
+    const k = mitgebracht
+      ? `s:${mitgebracht}`
+      : `n:${adressSchluesselFuerVergleich(name, vorname)}|${vergleichsform(plz)}`;
 
     // 1) Doppel INNERHALB der Datei. Der Comatic-Export hat je Auftrag
     //    eine Zeile, dieselbe Adresse steht dort vier- und fünfmal. Ohne
@@ -361,10 +435,50 @@ export function baueImportplan(
     inDieserDatei.set(k, nummer);
 
     // 2) Gibt es die Adresse schon in ArcoTime?
-    const treffer = mitgebracht
-      ? nachSchluessel.get(mitgebracht)
-      : nachVergleich.get(namensschluessel);
+    let treffer: VorhandeneAdresse | undefined;
+    let mehrdeutig = false;
+    if (mitgebracht) {
+      treffer = nachSchluessel.get(mitgebracht);
+    } else {
+      const gefunden = sucheTreffer(name, vorname, plz);
+      treffer = gefunden.treffer;
+      mehrdeutig = Boolean(gefunden.mehrdeutig);
+    }
+
+    if (mehrdeutig) {
+      fehler++;
+      zeilen.push({
+        nummer,
+        anzeige,
+        befund: {
+          art: "fehler",
+          grund:
+            "Mehrere bestehende Adressen heissen gleich, und die PLZ entscheidet nicht. " +
+            "Bitte die PLZ in der Datei ergänzen oder diese Adresse von Hand erfassen.",
+        },
+      });
+      return;
+    }
+
     if (treffer) {
+      const belegtVon = schonZugeordnet.get(treffer.id);
+      if (belegtVon !== undefined) {
+        fehler++;
+        zeilen.push({
+          nummer,
+          anzeige,
+          befund: {
+            art: "fehler",
+            grund:
+              `Passt auf dieselbe bestehende Adresse wie Zeile ${belegtVon} ` +
+              `(${treffer.name}, Schlüssel ${treffer.adress_schluessel ?? "—"}). ` +
+              "Zweimal dieselbe Adresse zu ändern ginge schief.",
+          },
+        });
+        return;
+      }
+      schonZugeordnet.set(treffer.id, nummer);
+
       if (modus === "aktualisieren") {
         aktualisieren++;
         zeilen.push({ nummer, anzeige, befund: { art: "aktualisieren", werte, treffer } });
@@ -383,8 +497,21 @@ export function baueImportplan(
       return;
     }
 
+    // 3) Kein Treffer – aber heisst etwas Bestehendes ÄHNLICH? Dann
+    //    wird angelegt und der Verdacht daneben geschrieben. Raten wäre
+    //    schlimmer als anlegen; schweigen auch.
+    const vglName = vergleichsform(name);
+    const aehnliche = vorhandene.filter((a) => aehnlicherName(vglName, vergleichsform(a.name)));
+    const hinweis =
+      aehnliche.length > 0
+        ? `Ähnlich heisst bereits: ${aehnliche
+            .slice(0, 3)
+            .map((a) => `${a.name} (${a.adress_schluessel ?? "—"})`)
+            .join(", ")}${aehnliche.length > 3 ? " …" : ""}. Prüfen, ob es dieselbe Adresse ist.`
+        : undefined;
+
     neu++;
-    zeilen.push({ nummer, anzeige, befund: { art: "neu", werte } });
+    zeilen.push({ nummer, anzeige, befund: { art: "neu", werte, hinweis } });
   });
 
   return { zeilen, neu, aktualisieren, uebersprungen, fehler };
