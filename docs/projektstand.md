@@ -557,13 +557,54 @@ Prüfer kann das nicht wissen – aber er darf keine Entwarnung geben, die
 er nicht geben kann. Er meldet die übrigen Fundstellen jetzt als das,
 was sie sind: klein heute, nicht geprüft für morgen.
 
-**Offen und nur mit Last messbar:** Die RLS-Regeln rufen
-`current_organisation_id()` unverpackt auf, also je Zeile statt einmal
-je Abfrage (`(select current_organisation_id())` wäre die Fassung, die
-Postgres einmal auswertet). Bei 10'000 Zeilen je Abfrage ist das der
-nächste Kandidat. `scripts/adresslast.mjs` legt dafür einen Mandanten
-mit beliebig vielen Adressen an und misst – ausgeführt ist es noch
-nicht.
+### Der Lasttest, 10'000 Adressen
+
+Ausgeführt am 02.01.2027 mit `scripts/adresslast.mjs --anlegen
+--adressen 10000`, gemessen mit echter Anmeldung und gegen einen
+Produktionsbuild, nicht gegen den Entwicklungsserver.
+
+| | 12 Adressen | 10'000 Adressen |
+|---|---|---|
+| Liste links (300, nach Name) | 38 ms | **41 ms** |
+| Eine Adresse lesen | 36 ms | 35 ms |
+| Adresswechsel, ganze Maske | 365 ms | **364 ms** |
+| Zählung (count exact) | 36 ms | 91 ms |
+
+**Die Detailmaske wird nicht langsamer.** 364 gegen 365 ms – der
+Unterschied liegt im Rauschen. Mit dem Index aus 0089 liest Postgres
+die ersten 300 Zeilen aus der fertigen Reihenfolge, statt 10'000 zu
+sortieren; die Datenmenge dahinter spielt keine Rolle mehr.
+
+Damit ist auch die Frage nach den RLS-Regeln beantwortet, jedenfalls
+hier: `current_organisation_id()` wird unverpackt aufgerufen, also je
+Zeile – aber der Index begrenzt die gelesenen Zeilen auf 300, und 300
+Aufrufe kosten nichts. Das Verpacken in `(select …)` bleibt richtig,
+ist aber kein dringender Fall mehr. Wo eine Abfrage viele Zeilen lesen
+MUSS, kann es wieder einer werden.
+
+**Die ganze Liste /kunden war der eigentliche Befund.** Sie lädt alles,
+damit die Sortierung in der Anwendung stimmt – bei 10'000 Adressen
+waren das **7,7 MB und 1,3 Sekunden**. Im Büro merkt man das, auf einer
+Baustelle über Mobilfunk ist es keine Liste mehr, sondern eine
+Wartezeit.
+
+Eingezogen wurde deshalb eine Obergrenze von 2000 Zeilen, **sichtbar**:
+Über der Liste steht „2'000 von 10'000 Einträgen – die ersten nach
+Name. Sortieren und Spaltenwahl wirken nur auf diese 2'000." Damit sind
+es **1,5 MB und 0,45 s**, und bei jedem realistischen Bestand eines KMU
+ändert sich nichts.
+
+Dafür hat `alleZeilen` eine zweite Betriebsart bekommen: `kappenBei`
+gibt zurück, was geladen wurde, plus `gekappt: true`. Ausdrücklich
+etwas anderes als `hoechstens`, das mit einem Fehler abbricht – und mit
+der Pflicht verbunden, das Kappen in der Maske sichtbar zu machen. Ohne
+diese Pflicht wäre es genau die stille Kürzung, gegen die es den Helfer
+gibt.
+
+**Offen:** Eine echte Seitenblätterung mit Sortierung in der Datenbank
+wäre die saubere Lösung für /kunden. Sie ändert, wie die Liste bedient
+wird – eine Entscheidung, keine Korrektur, und deshalb nicht nebenbei
+gemacht.
 
 ---
 

@@ -19,7 +19,12 @@ export const HOECHSTZAHL_JE_ABFRAGE = 1000;
 
 type Seite<T> = { data: T[] | null; error: { message: string } | null };
 
-export type AlleZeilenErgebnis<T> = { daten: T[]; fehler: string | null };
+export type AlleZeilenErgebnis<T> = {
+  daten: T[];
+  fehler: string | null;
+  /** Nur mit `kappenBei`: Es gäbe mehr Zeilen, als zurückgegeben werden. */
+  gekappt?: boolean;
+};
 
 /**
  * Blättert so lange, bis keine Zeilen mehr kommen.
@@ -41,16 +46,25 @@ export type AlleZeilenErgebnis<T> = { daten: T[]; fehler: string | null };
  * falsche Menge zurückzugeben.
  *
  * `hoechstens` verhindert, dass ein Versehen (fehlender Filter) den Server
- * mit Millionen Zeilen beschäftigt.
+ * mit Millionen Zeilen beschäftigt. Wird die Zahl erreicht, bricht der
+ * Helfer ab – mit einem Fehler, nicht mit einer kurzen Liste.
+ *
+ * `kappenBei` ist der andere Fall und ausdrücklich etwas anderes: Eine
+ * ANZEIGE darf bei sehr vielen Zeilen aufhören, solange sie es sagt.
+ * Dann kommt zurück, was geladen wurde, plus `gekappt: true` – und die
+ * aufrufende Maske ist verpflichtet, das sichtbar zu machen. Ohne diese
+ * Pflicht wäre es genau die stille Kürzung, gegen die es diesen Helfer
+ * gibt.
  */
 export async function alleZeilen<T>(
   holeSeite: (von: number, bis: number) => PromiseLike<Seite<T>>,
   optionen: {
     schluessel?: (zeile: T) => string;
     hoechstens?: number;
+    kappenBei?: number;
   } = {}
 ): Promise<AlleZeilenErgebnis<T>> {
-  const { schluessel, hoechstens = 100_000 } = optionen;
+  const { schluessel, hoechstens = 100_000, kappenBei } = optionen;
 
   const daten: T[] = [];
   const gesehen = schluessel ? new Set<string>() : null;
@@ -84,6 +98,12 @@ export async function alleZeilen<T>(
     // Eine unvollständige Seite ist die letzte.
     if (seite.length < HOECHSTZAHL_JE_ABFRAGE) break;
 
+    // Genug für die Anzeige. Eine Seite mehr wurde NICHT geholt – dass
+    // es weitergeht, weiss der Aufrufer, weil die letzte Seite voll war.
+    if (kappenBei !== undefined && daten.length >= kappenBei) {
+      return { daten: daten.slice(0, kappenBei), fehler: null, gekappt: true };
+    }
+
     if (daten.length >= hoechstens) {
       return {
         daten: [],
@@ -94,5 +114,5 @@ export async function alleZeilen<T>(
     }
   }
 
-  return { daten, fehler: null };
+  return { daten, fehler: null, gekappt: false };
 }

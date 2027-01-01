@@ -14,6 +14,22 @@ import { begriff, getBegriffe, neuLabel } from "@/lib/begriffe";
 // braucht die Disposition täglich, in der Buchhaltung stehen sie nur im
 // Weg. Was "aus" trägt, ist zunächst ausgeblendet und lässt sich über
 // "Spalten" dazuholen.
+/**
+ * Wie viele Zeilen diese Liste höchstens lädt.
+ *
+ * Gemessen am 02.01.2027 an einem Mandanten mit 10'000 Adressen: Ohne
+ * Grenze braucht die Seite 1,3 Sekunden und liefert 7,7 MB an den
+ * Browser – auf einer Baustelle über Mobilfunk ist das keine Liste
+ * mehr, sondern eine Wartezeit. Mit 2000 sind es rund 1,5 MB.
+ *
+ * Die Grenze ist sichtbar, nicht still: Darüber steht, wie viele von
+ * wie vielen da sind und dass Sortieren nur auf das Geladene wirkt.
+ * Eine echte Seitenblätterung mit Sortierung in der Datenbank wäre die
+ * saubere Lösung – sie ändert aber, wie die Liste bedient wird, und
+ * das ist eine Entscheidung und keine Korrektur.
+ */
+const HOECHSTENS = 2000;
+
 const SPALTEN: Spalte<Kunde>[] = [
   {
     key: "name",
@@ -112,6 +128,20 @@ export default async function KundenPage({
   // Wie dieser Betrieb den Bereich nennt (0073).
   const begriffe = await getBegriffe();
 
+  // Dieselben Filter, nur gezählt – damit der Hinweis unten eine echte
+  // Zahl nennt und keine geratene.
+  const zaehle = () => {
+    let query = supabase.from("kunden").select("id", { count: "exact", head: true });
+    if (nur === "kunden") query = query.eq("ist_kunde", true);
+    if (nur === "adressen") query = query.eq("ist_kunde", false);
+    if (q) {
+      query = query.or(
+        `name.ilike.%${q}%,vorname.ilike.%${q}%,ort.ilike.%${q}%,adress_schluessel.ilike.%${q}%`
+      );
+    }
+    return query;
+  };
+
   // Seitenweise, bis nichts mehr kommt.
   //
   // Vorher stand hier eine Abfrage ohne Grenze – und PostgREST gibt
@@ -148,15 +178,19 @@ export default async function KundenPage({
     return query;
   };
 
-  const { daten, fehler: ladeFehler } = await alleZeilen<Kunde>(
-    holeSeite as unknown as (
-      von: number,
-      bis: number
-    ) => PromiseLike<{ data: Kunde[] | null; error: { message: string } | null }>,
-    { schluessel: (k) => k.id }
-  );
+  const [{ daten, fehler: ladeFehler }, { count: gesamt }] = await Promise.all([
+    alleZeilen<Kunde>(
+      holeSeite as unknown as (
+        von: number,
+        bis: number
+      ) => PromiseLike<{ data: Kunde[] | null; error: { message: string } | null }>,
+      { schluessel: (k) => k.id, kappenBei: HOECHSTENS }
+    ),
+    zaehle(),
+  ]);
   const error = ladeFehler ? { message: ladeFehler } : null;
   const kunden = sortiere(daten, SPALTEN, sort, richtung);
+  const abgeschnitten = (gesamt ?? 0) > daten.length;
 
   const { sichtbar, gewaehlt } = await sichtbareSpalten("kunden", SPALTEN);
 
@@ -171,6 +205,23 @@ export default async function KundenPage({
           + {neuLabel(begriffe, "adresse")}
         </Link>
       </div>
+
+      {/* Eine Liste, die abschneidet, muss es sagen – und auch, WORAN
+          sie abschneidet. Sortiert und gesucht wird in der Anwendung,
+          also wirken beide nur auf das, was geladen ist. Das zu
+          verschweigen wäre derselbe Fehler wie die stille
+          1000-Zeilen-Grenze, nur eine Stufe höher. */}
+      {abgeschnitten && (
+        <div className="mb-4 rounded bg-amber-50 text-amber-900 text-sm px-3 py-2">
+          <strong>
+            {daten.length.toLocaleString("de-CH")} von{" "}
+            {(gesamt ?? 0).toLocaleString("de-CH")} Einträgen
+          </strong>{" "}
+          – die ersten nach Name. Sortieren und Spaltenwahl wirken nur auf diese{" "}
+          {daten.length.toLocaleString("de-CH")}. Für die übrigen oben suchen oder
+          filtern.
+        </div>
+      )}
 
       {/* Drei Sichten auf eine Liste. „nur Adressen" zeigt, wen man im
           Adressbuch führt, ohne dass ein Auftrag an ihn geht – nach solchen
