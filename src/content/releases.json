@@ -31,6 +31,14 @@
       {
         "typ": "neu",
         "text": "**Filter je Spalte: alle, nur mit, nur ohne.** Über „Filter“ bekommt ihr in zwei Klicks alle Adressen ohne E-Mail – die, die nachzutragen sind – oder alle mit Telefonnummer für eine Anrufliste. Mehrere Filter gelten gleichzeitig, und ein gesetzter Filter steht gut sichtbar über der Liste samt Anzahl: Eine gefilterte Liste, die aussieht wie die ganze, fällt einem sonst erst im Serienbrief auf."
+      },
+      {
+        "typ": "neu",
+        "text": "**PLZ-Filter mit „von – bis“.** „4000 bis 4999“ gibt die ganze Region; eines von beiden genügt, „ab 8000“ geht also auch. Verglichen wird als Zahl und nicht als Text – sonst stünde eine fünfstellige deutsche Postleitzahl an der falschen Stelle, und der Filter lieferte stillschweigend die falsche Liste."
+      },
+      {
+        "typ": "neu",
+        "text": "**Ortsfilter mit Auswahlliste.** Unter „Filter“ steht bei Ort jetzt eine Liste der Orte, die bei euch wirklich vorkommen, mit der Anzahl dahinter. Ihr wählt „Oftringen (1)“ aus, statt es zu tippen."
       }
     ]
   },

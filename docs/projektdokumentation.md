@@ -935,7 +935,23 @@ Damit das geht, nennt eine Listenspalte jetzt das **eine** Datenbankfeld, aus de
 
 Ein gesetzter Filter steht **über** der Liste, mit Anzahl und einem Link, der ihn entfernt. Eine gefilterte Liste, die aussieht wie die ganze, ist die Sorte Irrtum, die man erst im Serienbrief bemerkt.
 
-### 17.2 Der Excel-Export
+### 17.2 Wo eine Spalte mehr kann als „gefüllt oder leer"
+
+„Gefüllt oder leer" ist die Frage nach der Datenqualität, und sie stellt sich bei jeder Spalte. Zwei stellen zusätzlich eine andere.
+
+**PLZ: von – bis.** Nach einer Adresse ohne Postleitzahl sucht man, um sie nachzutragen; nach allen zwischen 4000 und 4999 sucht man, um einen Brief zu schicken. Beides bleibt also, nebeneinander.
+
+Verglichen wird über eine zweite, von der Datenbank gepflegte Spalte `plz_zahl` (Migration 0090) und nicht über `plz` selbst. `plz` ist Text und bleibt es — führende Nullen (01067 Dresden) und Formate wie „A-6900" gibt es. Ein Textvergleich geht aber Zeichen für Zeichen: „79576" steht vor „8001", weil „7" vor „8" kommt. Solange alle Postleitzahlen vierstellig sind, fällt das nicht auf; beim ersten deutschen Kunden im Bestand liefert der Filter stillschweigend die falsche Liste. Das zu bauen, wenn es auftritt, hiesse: Es fällt auf, wenn jemand die falsche Liste verschickt hat.
+
+Die Spalte ist `generated always as … stored` und nicht von der Anwendung gefüllt: Sonst gäbe es einen Weg, die PLZ zu ändern, ohne die Zahl nachzuziehen — den Import zum Beispiel.
+
+**Ort: Auswahl statt Eingabe.** Wer „Oftringen" tippen muss, tippt irgendwann „oftringen " und findet nichts. Die Liste zeigt die Orte, die im Bestand wirklich vorkommen, mit ihrer Anzahl. Sie kommt aus einer eigenen Datenbankfunktion, weil PostgREST kein `distinct` kennt — sonst müsste die Seite alle Ortsangaben holen und im Browser zusammenfassen, bei 10'000 Adressen zehn Abfragen für eine Auswahlliste.
+
+Diese Funktion läuft **ausdrücklich ohne `security definer`**: Mit den Rechten des Aufrufers greifen die Sichtbarkeitsregeln von `kunden`, und sie sieht die Orte des eigenen Mandanten. Mit `definer` wäre es eine Liste aller Ortschaften aller Betriebe — so entsteht ein Leck aus einer Bequemlichkeit.
+
+Wert und „ohne Wert" schliessen einander aus („Ort: Oftringen" und „ohne Ort"). Statt die Kombination zu verbieten und eine Meldung anzuzeigen, gewinnt die letzte Eingabe und das andere Feld geht auf „alle" zurück. Das sieht man, und man muss es nicht verstehen.
+
+### 17.3 Der Excel-Export
 
 Zwei Entscheidungen, die man der Datei nicht ansieht:
 

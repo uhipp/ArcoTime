@@ -35,7 +35,14 @@ Hier verwaltest du deine Kundenstammdaten – Grundlage für Projekte, Zeiterfas
 
 **Spalten wählen**: Über „Spalten“ oben rechts stellst du ein, welche Angaben die Liste zeigt – etwa Telefon, Strasse, PLZ oder den Standardrabatt. Die Auswahl gilt nur für deine Anmeldung, folgt dir aber auf jedes Gerät. „Zurücksetzen“ stellt die Standardspalten wieder her. Die Namensspalte bleibt immer sichtbar, weil sie den Datensatz öffnet.
 
-**Filtern nach gefüllten und leeren Spalten**: Über „Filter“ stellst du je Spalte ein, ob du **alle** Zeilen willst, **nur mit** Wert oder **nur ohne**. So bekommst du in zwei Klicks alle Adressen ohne E-Mail – die, die ihr noch nachtragen müsst – oder alle mit Telefonnummer für eine Anrufliste. Mehrere Filter gelten gleichzeitig.
+**Filtern**: Über „Filter“ stellst du je Spalte ein, ob du **alle** Zeilen willst, **nur mit** Wert oder **nur ohne**. So bekommst du in zwei Klicks alle Adressen ohne E-Mail – die, die ihr noch nachtragen müsst – oder alle mit Telefonnummer für eine Anrufliste. Mehrere Filter gelten gleichzeitig.
+
+Zwei Spalten können mehr:
+
+* **PLZ** hat zusätzlich ein **von – bis**. „4000 bis 4999“ gibt die ganze Region Basel; eines von beiden genügt, „ab 8000“ geht also auch. Verglichen wird als Zahl, nicht als Text – sonst käme eine fünfstellige deutsche Postleitzahl an der falschen Stelle.
+* **Ort** hat zusätzlich eine **Auswahlliste** der Orte, die bei euch wirklich vorkommen, mit Anzahl dahinter. Du wählst „Oftringen (1)“ aus, statt es zu tippen – und triffst es auch dann, wenn es in den Daten mal mit anderer Gross-/Kleinschreibung steht.
+
+Pro Spalte gilt entweder das eine oder das andere: Wer einen Ort auswählt, dessen „nur ohne Ort“ geht zurück auf „alle“ – beides zusammen wäre ein Widerspruch.
 
 Ein gesetzter Filter steht gut sichtbar über der Liste, samt Anzahl und einem Link, der ihn wieder entfernt. Das ist Absicht: Eine gefilterte Liste, die aussieht wie die ganze, fällt einem erst im Serienbrief auf.
 

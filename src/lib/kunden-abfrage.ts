@@ -1,6 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { KUNDEN_SPALTEN } from "@/lib/kunden-spalten";
-import { filterAus, type Filterzustand } from "@/lib/listen-spalten";
+import { filterAus, type Filterwahl } from "@/lib/listen-spalten";
 
 // Die Abfrage hinter der Adressliste – an EINER Stelle.
 //
@@ -13,7 +13,7 @@ import { filterAus, type Filterzustand } from "@/lib/listen-spalten";
 export type Kundenfilter = {
   q?: string;
   nur?: string;
-  filter: Record<string, Filterzustand>;
+  filter: Filterwahl;
 };
 
 export function kundenfilterAus(params: Record<string, string | undefined>): Kundenfilter {
@@ -59,7 +59,8 @@ export function baueKundenabfrage(
     );
   }
 
-  for (const [key, zustand] of Object.entries(f.filter)) {
+  // a) gefüllt oder leer
+  for (const [key, zustand] of Object.entries(f.filter.vorhanden)) {
     const spalte = KUNDEN_SPALTEN.find((s) => s.key === key);
     if (!spalte?.feld) continue;
     const typ = spalte.feldTyp ?? "text";
@@ -78,12 +79,58 @@ export function baueKundenabfrage(
     }
   }
 
+  // b) von – bis. Verglichen wird über `bereichsFeld`, wo es eines
+  //    gibt: Die PLZ steht als Text da, und ein Textvergleich stellt
+  //    „79576" vor „8001" (Migration 0090).
+  for (const [key, bereich] of Object.entries(f.filter.bereich)) {
+    const spalte = KUNDEN_SPALTEN.find((s) => s.key === key);
+    const feld = spalte?.bereichsFeld ?? spalte?.feld;
+    if (!feld) continue;
+    const zahl = (w: string) => {
+      const n = Number(w.replace(/[^0-9]/g, ""));
+      return Number.isFinite(n) && w.trim() !== "" ? n : null;
+    };
+    const von = bereich.von ? zahl(bereich.von) : null;
+    const bis = bereich.bis ? zahl(bereich.bis) : null;
+    if (von !== null) query = query.gte(feld, von);
+    if (bis !== null) query = query.lte(feld, bis);
+  }
+
+  // c) genau dieser Wert. Gross-/Kleinschreibung egal, damit „zürich"
+  //    dasselbe findet wie „Zürich" – die Werte kommen aus einer
+  //    Auswahlliste, aber eine Adresse lässt sich auch verlinken.
+  for (const [key, wert] of Object.entries(f.filter.wert)) {
+    const spalte = KUNDEN_SPALTEN.find((s) => s.key === key);
+    if (!spalte?.feld || !wert) continue;
+    query = query.ilike(spalte.feld, wert);
+  }
+
   return query;
 }
 
 /** Die Filter als Teil einer Adresse, damit Links sie mitnehmen. */
-export function filterParams(f: Kundenfilter): Record<string, string | undefined> {
-  const p: Record<string, string | undefined> = { q: f.q, nur: f.nur };
-  for (const [key, zustand] of Object.entries(f.filter)) p[`f_${key}`] = zustand;
+export function filterParams(f: Kundenfilter): URLSearchParams {
+  const p = new URLSearchParams();
+  if (f.q) p.set("q", f.q);
+  if (f.nur) p.set("nur", f.nur);
+  for (const [key, zustand] of Object.entries(f.filter.vorhanden)) p.set(`f_${key}`, zustand);
+  for (const [key, b] of Object.entries(f.filter.bereich)) {
+    if (b.von) p.set(`fv_${key}`, b.von);
+    if (b.bis) p.set(`fb_${key}`, b.bis);
+  }
+  for (const [key, w] of Object.entries(f.filter.wert)) p.set(`fw_${key}`, w);
   return p;
+}
+
+/** Die Ortschaften, die im Bestand wirklich vorkommen – für die Auswahl. */
+export async function ladeOrte(
+  supabase: SupabaseClient
+): Promise<{ ort: string; anzahl: number }[]> {
+  // Eigene Funktion in der Datenbank (0090), weil PostgREST kein
+  // „distinct" kennt: Sonst müsste die Seite alle Ortsangaben holen und
+  // im Browser zusammenfassen – bei 10'000 Adressen zehn Abfragen für
+  // eine Auswahlliste.
+  const { data, error } = await supabase.rpc("orte_der_organisation");
+  if (error) return [];
+  return (data ?? []) as { ort: string; anzahl: number }[];
 }

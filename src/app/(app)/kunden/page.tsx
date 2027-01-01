@@ -7,7 +7,13 @@ import { SpaltenWahl } from "@/components/spalten-wahl";
 import { speichereSpaltenwahl } from "@/app/actions/spaltenwahl";
 import { sichtbareSpalten, sortiere, filterText } from "@/lib/listen-spalten";
 import { KUNDEN_SPALTEN } from "@/lib/kunden-spalten";
-import { baueKundenabfrage, filterbareSpalten, kundenfilterAus } from "@/lib/kunden-abfrage";
+import {
+  baueKundenabfrage,
+  filterbareSpalten,
+  filterParams,
+  kundenfilterAus,
+  ladeOrte,
+} from "@/lib/kunden-abfrage";
 import { SpaltenFilter } from "@/components/spalten-filter";
 import { begriff, getBegriffe, neuLabel } from "@/lib/begriffe";
 
@@ -57,7 +63,7 @@ export default async function KundenPage({
   // Sortiert wird weiterhin in der Anwendung (lib/sortierung.ts), und
   // das stimmt nur für das, was geladen ist – deshalb steht über der
   // Liste, wenn gekappt wurde.
-  const [{ daten, fehler: ladeFehler, gekappt }, { count: gesamt }] = await Promise.all([
+  const [{ daten, fehler: ladeFehler, gekappt }, { count: gesamt }, orte] = await Promise.all([
     alleZeilen<Kunde>(
       (von, bis) =>
         baueKundenabfrage(supabase, "*", f)
@@ -72,6 +78,10 @@ export default async function KundenPage({
       { schluessel: (k) => k.id, kappenBei: HOECHSTENS }
     ),
     baueKundenabfrage(supabase, "id", f, { count: "exact", head: true }),
+    // Die vorkommenden Ortschaften für die Auswahl im Filter. Eigene
+    // Funktion in der Datenbank (0090), weil PostgREST kein „distinct"
+    // kennt.
+    ladeOrte(supabase),
   ]);
   const error = ladeFehler ? { message: ladeFehler } : null;
   const kunden = sortiere(daten, SPALTEN, sort, richtung);
@@ -87,10 +97,7 @@ export default async function KundenPage({
     Object.entries({ q, nur, sort, richtung }).filter(([, v]) => v) as [string, string][]
   ).toString()}`;
 
-  const exportParams = new URLSearchParams();
-  if (q) exportParams.set("q", q);
-  if (nur) exportParams.set("nur", nur);
-  for (const [key, zustand] of Object.entries(f.filter)) exportParams.set(`f_${key}`, zustand);
+  const exportParams = filterParams(f);
 
   return (
     <div>
@@ -185,13 +192,26 @@ export default async function KundenPage({
           {nur && <input type="hidden" name="nur" value={nur} />}
           {/* Die Spaltenfilter gehen durch die Suche hindurch mit, sonst
               fallen sie beim Tippen lautlos weg. */}
-          {Object.entries(f.filter).map(([key, zustand]) => (
-            <input key={key} type="hidden" name={`f_${key}`} value={zustand} />
-          ))}
+          {[...filterParams({ ...f, q: undefined, nur: undefined }).entries()].map(
+            ([name, wert]) => (
+              <input key={name} type="hidden" name={name} value={wert} />
+            )
+          )}
         </form>
 
         <div className="flex items-center gap-2 shrink-0">
-          <SpaltenFilter alle={filterbareSpalten().map(({ key, titel }) => ({ key, titel }))} />
+          <SpaltenFilter
+            alle={filterbareSpalten().map(({ key, titel, filterArt }) => ({
+              key,
+              titel,
+              art: filterArt ?? "vorhanden",
+              // Die Auswahlliste bekommt nur, wer eine braucht.
+              werte:
+                filterArt === "auswahl"
+                  ? orte.map((o) => ({ wert: o.ort, anzahl: o.anzahl }))
+                  : undefined,
+            }))}
+          />
           <SpaltenWahl
             alle={SPALTEN.map(({ key, titel, fest }) => ({ key, titel, fest }))}
             gewaehlt={gewaehlt}

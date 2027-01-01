@@ -46,6 +46,26 @@ export type Spalte<T> = {
    */
   feldTyp?: "text" | "zahl" | "ja_nein";
   /**
+   * Was der Filter dieser Spalte anbietet.
+   *
+   * „vorhanden" (Vorgabe) ist die Frage, die sich bei den meisten
+   * Spalten stellt: gefüllt oder leer. Bei PLZ und Ort stellt sie sich
+   * anders – dort will man einen Bereich oder einen bestimmten Wert,
+   * und „alle mit PLZ" wäre eine Antwort auf eine Frage, die niemand
+   * hat.
+   */
+  filterArt?: "vorhanden" | "bereich" | "auswahl";
+  /**
+   * Nur für „bereich": das Feld, über das verglichen wird – wenn das
+   * ein anderes ist als `feld`.
+   *
+   * Die PLZ steht als TEXT in der Datenbank, und das bleibt richtig
+   * (führende Nullen, „A-6900"). Ein „von – bis" auf Text vergleicht
+   * aber Zeichen für Zeichen und stellt „79576" vor „8001". Verglichen
+   * wird deshalb über `plz_zahl` (Migration 0090).
+   */
+  bereichsFeld?: string;
+  /**
    * Der Wert für den Export als Klartext.
    *
    * `zelle` gibt einen Link oder ein Abzeichen zurück – in einer
@@ -124,28 +144,73 @@ export function sortiere<T>(
 
 export type Filterzustand = "mit" | "ohne";
 
-/** Liest `f_<key>=mit|ohne` aus der Adresse. */
-export function filterAus(
-  params: Record<string, string | undefined>
-): Record<string, Filterzustand> {
-  const filter: Record<string, Filterzustand> = {};
+/** Ein Bereich „von – bis"; beide Enden sind einzeln weglassbar. */
+export type Filterbereich = { von?: string; bis?: string };
+
+export type Filterwahl = {
+  /** Spalten mit „nur mit" / „nur ohne". */
+  vorhanden: Record<string, Filterzustand>;
+  /** Spalten mit „von – bis". */
+  bereich: Record<string, Filterbereich>;
+  /** Spalten mit einem festen Wert, z.B. Ort = Oftringen. */
+  wert: Record<string, string>;
+};
+
+/**
+ * Liest die Filter aus der Adresse.
+ *
+ *   f_<key>=mit|ohne   gefüllt oder leer
+ *   fv_<key>=…         von
+ *   fb_<key>=…         bis
+ *   fw_<key>=…         genau dieser Wert
+ */
+export function filterAus(params: Record<string, string | undefined>): Filterwahl {
+  const wahl: Filterwahl = { vorhanden: {}, bereich: {}, wert: {} };
   for (const [name, wert] of Object.entries(params)) {
-    if (!name.startsWith("f_")) continue;
-    if (wert === "mit" || wert === "ohne") filter[name.slice(2)] = wert;
+    if (!wert) continue;
+    if (name.startsWith("f_")) {
+      if (wert === "mit" || wert === "ohne") wahl.vorhanden[name.slice(2)] = wert;
+    } else if (name.startsWith("fv_")) {
+      const key = name.slice(3);
+      wahl.bereich[key] = { ...wahl.bereich[key], von: wert };
+    } else if (name.startsWith("fb_")) {
+      const key = name.slice(3);
+      wahl.bereich[key] = { ...wahl.bereich[key], bis: wert };
+    } else if (name.startsWith("fw_")) {
+      wahl.wert[name.slice(3)] = wert;
+    }
   }
-  return filter;
+  return wahl;
+}
+
+/** Wie viele Filter gesetzt sind – für den Zähler am Knopf. */
+export function filterAnzahl(wahl: Filterwahl): number {
+  return (
+    Object.keys(wahl.vorhanden).length +
+    Object.keys(wahl.bereich).length +
+    Object.keys(wahl.wert).length
+  );
 }
 
 /** Was die Filter als Satz sagen – für den Hinweis über der Liste. */
-export function filterText<T>(
-  spalten: Spalte<T>[],
-  filter: Record<string, Filterzustand>
-): string[] {
-  return Object.entries(filter)
-    .map(([key, zustand]) => {
-      const spalte = spalten.find((s) => s.key === key);
-      if (!spalte) return null;
-      return zustand === "mit" ? `mit ${spalte.titel}` : `ohne ${spalte.titel}`;
-    })
-    .filter((t): t is string => t !== null);
+export function filterText<T>(spalten: Spalte<T>[], wahl: Filterwahl): string[] {
+  const titel = (key: string) => spalten.find((s) => s.key === key)?.titel ?? null;
+  const saetze: string[] = [];
+
+  for (const [key, zustand] of Object.entries(wahl.vorhanden)) {
+    const t = titel(key);
+    if (t) saetze.push(zustand === "mit" ? `mit ${t}` : `ohne ${t}`);
+  }
+  for (const [key, b] of Object.entries(wahl.bereich)) {
+    const t = titel(key);
+    if (!t || (!b.von && !b.bis)) continue;
+    if (b.von && b.bis) saetze.push(`${t} ${b.von}–${b.bis}`);
+    else if (b.von) saetze.push(`${t} ab ${b.von}`);
+    else saetze.push(`${t} bis ${b.bis}`);
+  }
+  for (const [key, w] of Object.entries(wahl.wert)) {
+    const t = titel(key);
+    if (t) saetze.push(`${t}: ${w}`);
+  }
+  return saetze;
 }

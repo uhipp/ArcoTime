@@ -3,43 +3,80 @@
 import { useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 
-type Eintrag = { key: string; titel: string };
+export type FilterEintrag = {
+  key: string;
+  titel: string;
+  art: "vorhanden" | "bereich" | "auswahl";
+  /** Nur bei „auswahl": die Werte, die im Bestand vorkommen. */
+  werte?: { wert: string; anzahl: number }[];
+};
 
-// Filter je Spalte: alle, mit Wert, ohne Wert.
+// Filter je Spalte.
 //
 // Steht neben „Spalten", weil es dieselbe Art Entscheidung ist – was
 // sehe ich, was nicht –, und weil der Wunsch beim Draufschauen
 // entsteht: „Wen können wir eigentlich anschreiben?"
 //
-// Bewusst drei Zustände und keine Abfragesprache. Das beantwortet die
-// Frage, die im Betrieb gestellt wird, und es gibt keine Eingabe, die
-// man falsch machen kann. Wer mehr braucht, exportiert und filtert in
-// Excel weiter – dafür ist der Knopf daneben da.
-export function SpaltenFilter({ alle }: { alle: Eintrag[] }) {
-  const spalten = alle;
+// „Gefüllt oder leer" kann jede Spalte – das ist die Frage nach der
+// Datenqualität, und sie stellt sich überall. PLZ und Ort können
+// zusätzlich mehr: einen Bereich und eine Auswahl der vorkommenden
+// Werte. Wer einen Ort sucht, will ihn auswählen und nicht
+// buchstabieren; wer nach 4000 bis 4999 fragt, will keine Liste aller
+// Postleitzahlen.
+//
+// Beides zugleich wäre widersprüchlich („Ort: Oftringen" und „ohne
+// Ort"), deshalb hebt das eine das andere auf – still, aber sichtbar:
+// Das andere Feld steht danach auf „alle".
+export function SpaltenFilter({ alle }: { alle: FilterEintrag[] }) {
   const [offen, setOffen] = useState(false);
   const router = useRouter();
   const params = useSearchParams();
 
-  const aktiv = spalten.filter((s) => {
+  const anzahlAktiv = alle.filter((s) => {
     const w = params.get(`f_${s.key}`);
-    return w === "mit" || w === "ohne";
-  });
+    if (w === "mit" || w === "ohne") return true;
+    if (s.art === "bereich") return Boolean(params.get(`fv_${s.key}`) || params.get(`fb_${s.key}`));
+    if (s.art === "auswahl") return Boolean(params.get(`fw_${s.key}`));
+    return false;
+  }).length;
 
-  function setze(key: string, wert: string) {
+  /**
+   * Setzt einen Filter – und räumt weg, was ihm widerspricht.
+   *
+   * „Ort: Oftringen" und „ohne Ort" schliessen sich aus. Statt die
+   * Kombination zu verbieten und eine Meldung anzuzeigen, gewinnt die
+   * letzte Eingabe und das andere Feld geht auf „alle" zurück. Das
+   * sieht man, und man muss es nicht verstehen.
+   */
+  function setze(key: string, name: string, wert: string) {
     const neu = new URLSearchParams(params.toString());
-    if (wert === "") neu.delete(`f_${key}`);
-    else neu.set(`f_${key}`, wert);
+    if (wert === "") neu.delete(name);
+    else neu.set(name, wert);
+
+    if (wert !== "") {
+      if (name.startsWith("f_")) {
+        neu.delete(`fv_${key}`);
+        neu.delete(`fb_${key}`);
+        neu.delete(`fw_${key}`);
+      } else {
+        neu.delete(`f_${key}`);
+      }
+    }
     router.push(`?${neu.toString()}`);
   }
 
   function alleWeg() {
     const neu = new URLSearchParams(params.toString());
-    for (const s of spalten) neu.delete(`f_${s.key}`);
+    for (const s of alle) {
+      neu.delete(`f_${s.key}`);
+      neu.delete(`fv_${s.key}`);
+      neu.delete(`fb_${s.key}`);
+      neu.delete(`fw_${s.key}`);
+    }
     router.push(`?${neu.toString()}`);
   }
 
-  if (spalten.length === 0) return null;
+  if (alle.length === 0) return null;
 
   return (
     <div className="relative">
@@ -48,52 +85,101 @@ export function SpaltenFilter({ alle }: { alle: Eintrag[] }) {
         onClick={() => setOffen((o) => !o)}
         aria-expanded={offen}
         className={`rounded border px-3 py-1.5 text-sm ${
-          aktiv.length > 0
+          anzahlAktiv > 0
             ? "border-arcos-steel bg-arcos-steel/10 text-arcos-navy"
             : "bg-white text-gray-600 hover:bg-gray-50"
         }`}
       >
         Filter
-        {aktiv.length > 0 && (
+        {anzahlAktiv > 0 && (
           <span className="ml-1.5 inline-flex h-5 min-w-[1.25rem] items-center justify-center rounded-full bg-arcos-steel px-1 text-xs font-medium text-white">
-            {aktiv.length}
+            {anzahlAktiv}
           </span>
         )}
       </button>
 
       {offen && (
-        <div className="absolute right-0 z-20 mt-1 w-80 rounded-lg border bg-white p-4 shadow-lg">
-          <p className="mb-3 text-xs text-gray-500">
-            Zeigt nur Zeilen, in denen die Spalte gefüllt ist – oder nur die, in
-            denen sie fehlt.
-          </p>
-          <ul className="space-y-2">
-            {spalten.map((s) => {
-              const wert = params.get(`f_${s.key}`) ?? "";
-              return (
-                <li key={s.key} className="flex items-center justify-between gap-3">
-                  <label className="text-sm" htmlFor={`filter-${s.key}`}>
-                    {s.titel}
-                  </label>
+        <div className="absolute right-0 z-20 mt-1 w-96 max-h-[70vh] overflow-y-auto rounded-lg border bg-white p-4 shadow-lg">
+          <ul className="space-y-3">
+            {alle.map((s) => (
+              <li key={s.key}>
+                <label
+                  className="block text-sm font-medium mb-1"
+                  htmlFor={`filter-${s.key}`}
+                >
+                  {s.titel}
+                </label>
+
+                <div className="space-y-1.5">
                   <select
                     id={`filter-${s.key}`}
-                    value={wert === "mit" || wert === "ohne" ? wert : ""}
-                    onChange={(e) => setze(s.key, e.target.value)}
-                    className="rounded border border-gray-300 px-2 py-1 text-sm focus:outline-none focus:ring-2 focus:ring-arcos-steel"
+                    value={params.get(`f_${s.key}`) ?? ""}
+                    onChange={(e) => setze(s.key, `f_${s.key}`, e.target.value)}
+                    className="w-full rounded border border-gray-300 px-2 py-1 text-sm focus:outline-none focus:ring-2 focus:ring-arcos-steel"
                   >
                     <option value="">alle</option>
-                    <option value="mit">nur mit</option>
-                    <option value="ohne">nur ohne</option>
+                    <option value="mit">nur mit {s.titel}</option>
+                    <option value="ohne">nur ohne {s.titel}</option>
                   </select>
-                </li>
-              );
-            })}
+
+                  {s.art === "bereich" && (
+                    <div className="flex items-center gap-2">
+                      <input
+                        type="text"
+                        inputMode="numeric"
+                        aria-label={`${s.titel} von`}
+                        defaultValue={params.get(`fv_${s.key}`) ?? ""}
+                        onBlur={(e) => setze(s.key, `fv_${s.key}`, e.target.value.trim())}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter") e.currentTarget.blur();
+                        }}
+                        placeholder="von"
+                        className="w-24 rounded border border-gray-300 px-2 py-1 text-sm focus:outline-none focus:ring-2 focus:ring-arcos-steel"
+                      />
+                      <span className="text-gray-400">–</span>
+                      <input
+                        type="text"
+                        inputMode="numeric"
+                        aria-label={`${s.titel} bis`}
+                        defaultValue={params.get(`fb_${s.key}`) ?? ""}
+                        onBlur={(e) => setze(s.key, `fb_${s.key}`, e.target.value.trim())}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter") e.currentTarget.blur();
+                        }}
+                        placeholder="bis"
+                        className="w-24 rounded border border-gray-300 px-2 py-1 text-sm focus:outline-none focus:ring-2 focus:ring-arcos-steel"
+                      />
+                      {/* Eines von beiden genügt – „ab 4000" ist eine
+                          ebenso übliche Frage wie „4000 bis 4999". */}
+                      <span className="text-xs text-gray-400">eines genügt</span>
+                    </div>
+                  )}
+
+                  {s.art === "auswahl" && (
+                    <select
+                      aria-label={`${s.titel} auswählen`}
+                      value={params.get(`fw_${s.key}`) ?? ""}
+                      onChange={(e) => setze(s.key, `fw_${s.key}`, e.target.value)}
+                      className="w-full rounded border border-gray-300 px-2 py-1 text-sm focus:outline-none focus:ring-2 focus:ring-arcos-steel"
+                    >
+                      <option value="">– bestimmten {s.titel} wählen –</option>
+                      {(s.werte ?? []).map((w) => (
+                        <option key={w.wert} value={w.wert}>
+                          {w.wert} ({w.anzahl})
+                        </option>
+                      ))}
+                    </select>
+                  )}
+                </div>
+              </li>
+            ))}
           </ul>
-          <div className="mt-4 flex items-center justify-between">
+
+          <div className="mt-4 flex items-center justify-between border-t pt-3">
             <button
               type="button"
               onClick={alleWeg}
-              disabled={aktiv.length === 0}
+              disabled={anzahlAktiv === 0}
               className="text-sm text-gray-500 hover:underline disabled:opacity-50 disabled:no-underline"
             >
               Alle Filter weg

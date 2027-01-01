@@ -57,6 +57,12 @@ export const KUNDEN_SPALTEN: Spalte<Kunde>[] = [
     titel: "PLZ",
     aus: true,
     feld: "plz",
+    // „von – bis" statt „gefüllt oder leer": Nach einer Adresse OHNE
+    // Postleitzahl sucht niemand, nach allen zwischen 4000 und 4999
+    // schon. Verglichen wird über plz_zahl (0090), weil ein
+    // Textvergleich „79576" vor „8001" stellt.
+    filterArt: "bereich",
+    bereichsFeld: "plz_zahl",
     wert: (k) => k.plz,
     zelle: (k) => k.plz ?? "–",
     klasse: "px-4 py-2 whitespace-nowrap",
@@ -65,6 +71,10 @@ export const KUNDEN_SPALTEN: Spalte<Kunde>[] = [
     key: "ort",
     titel: "Ort",
     feld: "ort",
+    // Eine Auswahl der vorkommenden Orte statt eines Textfelds: Wer
+    // „Oftringen" tippen muss, tippt irgendwann „oftringen " und
+    // findet nichts.
+    filterArt: "auswahl",
     wert: (k) => k.ort,
     zelle: (k) => k.ort ?? "–",
   },
