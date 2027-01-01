@@ -35,6 +35,18 @@
       {
         "typ": "fix",
         "text": "Auf der Seite Neuigkeiten blieb bei zwanzig Einträgen das Etikett („Neu“, „Behoben“, „Verbessert“) leer, weil zwei Bezeichnungen benutzt wurden, die es im Programm nicht gab."
+      },
+      {
+        "typ": "fix",
+        "text": "**Der Import erkannte bestehende Adressen nicht zuverlässig wieder.** Zwei Ursachen: Eine fehlende PLZ verhinderte den Treffer, obwohl der Name genau stimmte – sie entscheidet jetzt erst, wenn mehrere Adressen gleich heissen. Und Umlaute galten nicht als dasselbe wie ihre Umschrift: „Grüninger AG“ und „Grueninger AG“ sind jetzt eine Adresse, „Müller“ und „Möller“ weiterhin zwei."
+      },
+      {
+        "typ": "verbessert",
+        "text": "**Heisst etwas nur ähnlich, sagt es die Vorschau.** Wird eine Adresse angelegt, obwohl eine ähnlich heissende schon existiert, steht daneben „Ähnlich heisst bereits: …“ samt Adress-Schlüssel. Raten wäre schlimmer – schweigen auch."
+      },
+      {
+        "typ": "verbessert",
+        "text": "**Zwei Zeilen können nie dieselbe bestehende Adresse treffen.** Sonst hätte beim Aktualisieren die zweite die erste überschrieben. Das ist jetzt ein Fehler mit Angabe der anderen Zeile."
       }
     ]
   },

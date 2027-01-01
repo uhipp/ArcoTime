@@ -339,7 +339,11 @@ export function ImportMaske({
                 </span>
               </label>
               <p className="text-xs text-gray-400 mt-2">
-                Wiedererkannt wird eine Adresse an Name, Vorname und PLZ.
+                Wiedererkannt wird eine Adresse an Name und Vorname; die PLZ
+                entscheidet erst, wenn mehrere gleich heissen. Umlaute und ihre
+                Umschrift gelten als gleich („Grüninger“ = „Grueninger“). Heisst
+                etwas nur ähnlich, wird es angelegt – mit einem Hinweis in der
+                Vorschau.
               </p>
             </fieldset>
           </section>

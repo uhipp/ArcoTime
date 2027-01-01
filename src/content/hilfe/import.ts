@@ -48,10 +48,18 @@ Wer die alten Nummern stattdessen behalten will, ordnet die Spalte zu. Sie müss
 
 ## Adressen, die es schon gibt
 
-Wiedererkannt wird eine Adresse an **Name, Vorname und PLZ** – oder am Adress-Schlüssel, wenn ihr die Spalte zugeordnet habt. Ihr entscheidet, was damit geschieht:
+Wiedererkannt wird eine Adresse an **Name und Vorname** – oder am Adress-Schlüssel, wenn ihr die Spalte zugeordnet habt. Die **PLZ entscheidet erst, wenn mehrere bestehende Adressen gleich heissen**: Sie fehlt in der Praxis zu oft, um darüber zu stolpern. **Umlaute und ihre Umschrift gelten als dasselbe** – „Grüninger AG" und „Grueninger AG" sind eine Adresse, „Müller" und „Möller" nicht.
+
+Ihr entscheidet, was mit einer erkannten Adresse geschieht:
 
 * **Übergehen** (Vorgabe): Nur anlegen, was fehlt. Nichts Bestehendes wird angefasst.
 * **Aktualisieren**: Die Werte aus der Datei werden übernommen – aber nur dort, wo die Datei etwas stehen hat. Eine leere Spalte löscht nichts.
+
+### Wenn der Name nicht genau stimmt
+
+Heisst eine Adresse in eurer Datei anders als in ArcoTime – „Muster AG" hier, „Muster Meisterhaft" dort –, kann ArcoTime nicht raten. Es schweigt aber auch nicht: Die Zeile wird als **neu** geführt und trägt in der Vorschau den Hinweis *„Ähnlich heisst bereits: …"* mit dem Adress-Schlüssel der bestehenden. Ihr entscheidet dann, ob ihr den Namen in der Datei angleicht oder die Adresse wirklich ein zweites Mal wollt.
+
+**Zwei Zeilen können nie dieselbe bestehende Adresse treffen.** Passt eine zweite Zeile auf dieselbe Adresse wie eine frühere, ist das ein Fehler mit Angabe der anderen Zeile – sonst würde die zweite die erste überschreiben.
 
 **Doppelte Zeilen in der Datei** werden von selbst zusammengefasst. Das ist der Normalfall bei Exporten aus einer Buchhaltung: Dort steht je Auftrag eine Zeile, dieselbe Adresse also vier- und fünfmal. Angelegt wird sie einmal.
 

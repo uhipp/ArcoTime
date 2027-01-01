@@ -405,6 +405,34 @@ Logik — Trennung von Strasse und Hausnummer, Zahlen- und Ja/Nein-Erkennung,
 Doppel in der Datei, Doppel im Bestand, CSV mit Semikolon und
 Windows-Umlauten, Eindeutigkeit mitgebrachter Schlüssel.
 
+**Was der erste Lauf mit echten Daten zeigte.** Der Import fand weniger
+als die Hälfte der bestehenden Adressen wieder. Zwei Ursachen, beide in
+der Vergleichsform:
+
+*Die PLZ war Teil des Schlüssels.* Ein Drittel des Bestands hat gar
+keine. Jede dieser Adressen wäre ein zweites Mal angelegt worden,
+obwohl der Name auf das Zeichen genau stimmte. Ein Feld, das auf einer
+Seite leer ist, darf einen Treffer nicht verhindern — es darf ihn nur
+entscheiden, wenn es etwas zu entscheiden gibt. Die PLZ kommt jetzt
+erst zum Zug, wenn mehrere bestehende Adressen gleich heissen.
+
+*Umlaut gegen Umschrift.* Ein System schreibt „Grüninger AG", das
+andere „Grueninger AG". Die erste Fassung entfernte nur den Akzent:
+„gruninger" gegen „grueninger". Jetzt werden ä/ö/ü/ß ausgeschrieben und
+erst dann die übrigen Akzente entfernt.
+
+Dazu zwei Dinge, die am Schreibtisch nicht zu finden waren: Eine Zeile,
+die angelegt wird, obwohl etwas **ähnlich** heisst, trägt den Verdacht
+jetzt in der Vorschau — raten wäre schlimmer, schweigen auch. Und eine
+bestehende Adresse bekommt höchstens **eine** Zeile der Datei; sonst
+überschreibt beim Aktualisieren die zweite die erste.
+
+Die Lehre ist dieselbe wie im August: **Am Gerät prüfen, nicht am
+Schreibtisch.** Die nachgebaute Testdatei war sauber — und genau
+deshalb fand sie keinen dieser Fehler. Echte Stammdaten sind lückenhaft
+und uneinheitlich geschrieben; das ist ihre Normalform, nicht ihr
+Ausnahmefall.
+
 **Nebenbei behoben:** Auf der Seite Neuigkeiten blieb bei zwanzig Einträgen
 das Etikett leer. In `releases.json` standen die Typen „behoben" und
 „geaendert", die es im Code nie gab — `RELEASE_TYP_LABEL` kennt nur `neu`,

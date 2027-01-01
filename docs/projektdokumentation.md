@@ -839,7 +839,13 @@ Wer die alten Nummern behalten will, ordnet die Spalte zu. Dann prüft der Impor
 
 ### 16.5 Was ein Doppel ist
 
-Wiedererkannt wird eine Adresse an **Name, Vorname und PLZ** — oder am Adress-Schlüssel, wenn die Spalte zugeordnet ist. Dann ist der Schlüssel die Identität, und zwei „Muster AG" in 4123 dürfen zwei verschiedene Adressen sein.
+Wiedererkannt wird eine Adresse an **Name und Vorname** — oder am Adress-Schlüssel, wenn die Spalte zugeordnet ist. Dann ist der Schlüssel die Identität, und zwei „Muster AG" in 4123 dürfen zwei verschiedene Adressen sein.
+
+Die **PLZ gehört bewusst nicht in den Schlüssel**, sondern entscheidet erst, wenn mehrere bestehende Adressen gleich heissen. Der erste Lauf mit echten Daten hat gezeigt, warum: Ein Drittel des Bestands hatte gar keine PLZ, und jede dieser Adressen wäre ein zweites Mal angelegt worden, obwohl der Name auf das Zeichen genau stimmte. Ein Feld, das auf einer Seite leer ist, darf einen Treffer nicht verhindern; es darf ihn nur entscheiden, wenn es etwas zu entscheiden gibt.
+
+Ebenfalls dort gelernt: **Umlaut und Umschrift sind dasselbe.** Ein System schreibt „Grüninger AG", das andere „Grueninger AG". Die erste Fassung entfernte nur den Akzent und verglich „gruninger" mit „grueninger". Jetzt werden ä/ö/ü/ß zuerst ausgeschrieben und erst dann die übrigen Akzente entfernt — damit fällt auch „Genève"/„Geneve" zusammen, während „Müller" und „Möller" verschieden bleiben.
+
+Wo der Name sich wirklich unterscheidet, kann ArcoTime nicht raten — aber es darf nicht schweigen, denn der stumm ein zweites Mal angelegte Kunde ist genau das Problem, das dieser Import lösen soll. Solche Zeilen werden angelegt und tragen in der Vorschau den Verdacht: *„Ähnlich heisst bereits: … "*. Und eine bestehende Adresse bekommt höchstens **eine** Zeile der Datei; eine zweite, die auf dieselbe passt, ist ein Fehler mit Angabe der ersten — sonst überschriebe sie deren Änderung.
 
 Doppel **innerhalb der Datei** werden zusammengefasst. Das ist nicht der Ausnahmefall, sondern der Normalfall: Ein Export aus der Buchhaltung führt je Auftrag eine Zeile, dieselbe Adresse steht dort vier- und fünfmal.
 
