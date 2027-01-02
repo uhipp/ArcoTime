@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
+import { bereichsende } from "@/lib/filter-bereich";
 
 export type FilterEintrag = {
   key: string;
@@ -35,7 +36,11 @@ export function SpaltenFilter({ alle }: { alle: FilterEintrag[] }) {
   const anzahlAktiv = alle.filter((s) => {
     const w = params.get(`f_${s.key}`);
     if (w === "mit" || w === "ohne") return true;
-    if (s.art === "bereich") return Boolean(params.get(`fv_${s.key}`) || params.get(`fb_${s.key}`));
+    if (s.art === "bereich")
+      return (
+        bereichsende(params.get(`fv_${s.key}`)) !== null ||
+        bereichsende(params.get(`fb_${s.key}`)) !== null
+      );
     if (s.art === "auswahl") return Boolean(params.get(`fw_${s.key}`));
     return false;
   }).length;
@@ -128,8 +133,8 @@ export function SpaltenFilter({ alle }: { alle: FilterEintrag[] }) {
                         type="text"
                         inputMode="numeric"
                         aria-label={`${s.titel} von`}
-                        defaultValue={params.get(`fv_${s.key}`) ?? ""}
-                        onBlur={(e) => setze(s.key, `fv_${s.key}`, e.target.value.trim())}
+                        defaultValue={bereichsende(params.get(`fv_${s.key}`)) ?? ""}
+                        onBlur={(e) => setze(s.key, `fv_${s.key}`, bereichsende(e.target.value) ?? "")}
                         onKeyDown={(e) => {
                           if (e.key === "Enter") e.currentTarget.blur();
                         }}
@@ -141,8 +146,8 @@ export function SpaltenFilter({ alle }: { alle: FilterEintrag[] }) {
                         type="text"
                         inputMode="numeric"
                         aria-label={`${s.titel} bis`}
-                        defaultValue={params.get(`fb_${s.key}`) ?? ""}
-                        onBlur={(e) => setze(s.key, `fb_${s.key}`, e.target.value.trim())}
+                        defaultValue={bereichsende(params.get(`fb_${s.key}`)) ?? ""}
+                        onBlur={(e) => setze(s.key, `fb_${s.key}`, bereichsende(e.target.value) ?? "")}
                         onKeyDown={(e) => {
                           if (e.key === "Enter") e.currentTarget.blur();
                         }}

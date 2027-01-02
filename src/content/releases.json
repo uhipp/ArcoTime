@@ -34,7 +34,7 @@
       },
       {
         "typ": "neu",
-        "text": "**PLZ-Filter mit „von – bis“.** „4000 bis 4999“ gibt die ganze Region; eines von beiden genügt, „ab 8000“ geht also auch. Verglichen wird als Zahl und nicht als Text – sonst stünde eine fünfstellige deutsche Postleitzahl an der falschen Stelle, und der Filter lieferte stillschweigend die falsche Liste."
+        "text": "**PLZ-Filter mit „von – bis“.** „4000 bis 4999“ gibt die ganze Region; eines von beiden genügt, „ab 8000“ geht also auch. Verglichen wird als Zahl und nicht als Text – sonst stünde eine fünfstellige deutsche Postleitzahl an der falschen Stelle, und der Filter lieferte stillschweigend die falsche Liste. In den beiden Feldern zählen nur Ziffern: „CH-4400“ wird zu „4400“, und was gar keine Ziffer enthält, gilt nicht als Filter – die Liste zeigt dann wieder alles."
       },
       {
         "typ": "neu",

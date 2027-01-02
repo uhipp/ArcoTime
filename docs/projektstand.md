@@ -641,6 +641,29 @@ Zeilenzahl der erzeugten Datei stimmten mit dem Bildschirm überein
 Filterkombinationen wurden gegen eine Zählung in der Datenbank
 gegengeprüft.
 
+**PLZ von – bis und Ortsauswahl** kamen am selben Tag dazu
+(Migration 0090). Die PLZ wird über eine zweite, von der Datenbank
+gepflegte Spalte `plz_zahl` verglichen: `plz` bleibt Text wegen
+führender Nullen und Formaten wie „A-6900", aber ein Textvergleich
+stellt „79576" vor „8001". Die Ortsliste kommt aus
+`orte_der_organisation()`, AUSDRÜCKLICH ohne `security definer` – mit
+`definer` wäre es eine Liste aller Ortschaften aller Betriebe.
+
+Beim Prüfen mit echter Anmeldung fielen zwei Fehler auf, beide in der
+Umwandlung der Eingabe in eine Zahl. Buchstaben im Feld wurden zu
+`Number("")` = **0**: Die Liste sortierte alle Adressen ohne PLZ aus
+und behauptete im Hinweis trotzdem „PLZ ab abcd". Und zwanzig Ziffern
+im Feld ergaben eine Zahl, die nicht in ein `int` passt – der
+Postgres-Fehler stand für alle sichtbar in der Maske. `bereichsende()`
+in `src/lib/filter-bereich.ts` erledigt beides: nur Ziffern, höchstens
+neun (dieselbe Grenze wie die Datenbankspalte), ohne Ziffer gar kein
+Filter. Eigenes Modul, weil Server UND Filterfenster es brauchen und
+`listen-spalten` den Supabase-Server mitzieht.
+
+Gegengeprüft gegen eine Zählung in der Datenbank: 4000–4999 = 21,
+ab 8000 = 3, ab 4400 = 20, Ort Oftringen = 1, ohne PLZ = 1, ohne Ort
+= 1, und drei Filter zugleich (PLZ-Bereich, Ort, mit E-Mail) = 3.
+
 ---
 
 ## 10. Wie wir arbeiten

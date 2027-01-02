@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { createClient } from "@/lib/supabase/server";
 import { vergleiche } from "@/lib/sortierung";
+import { bereichsende } from "@/lib/filter-bereich";
 
 // Eine Spalte einer Liste – Kopf, Zelle und Sortierwert an einem Ort.
 //
@@ -147,6 +148,7 @@ export type Filterzustand = "mit" | "ohne";
 /** Ein Bereich „von – bis"; beide Enden sind einzeln weglassbar. */
 export type Filterbereich = { von?: string; bis?: string };
 
+
 export type Filterwahl = {
   /** Spalten mit „nur mit" / „nur ohne". */
   vorhanden: Record<string, Filterzustand>;
@@ -171,11 +173,11 @@ export function filterAus(params: Record<string, string | undefined>): Filterwah
     if (name.startsWith("f_")) {
       if (wert === "mit" || wert === "ohne") wahl.vorhanden[name.slice(2)] = wert;
     } else if (name.startsWith("fv_")) {
-      const key = name.slice(3);
-      wahl.bereich[key] = { ...wahl.bereich[key], von: wert };
+      const von = bereichsende(wert);
+      if (von !== null) wahl.bereich[name.slice(3)] = { ...wahl.bereich[name.slice(3)], von };
     } else if (name.startsWith("fb_")) {
-      const key = name.slice(3);
-      wahl.bereich[key] = { ...wahl.bereich[key], bis: wert };
+      const bis = bereichsende(wert);
+      if (bis !== null) wahl.bereich[name.slice(3)] = { ...wahl.bereich[name.slice(3)], bis };
     } else if (name.startsWith("fw_")) {
       wahl.wert[name.slice(3)] = wert;
     }

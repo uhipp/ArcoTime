@@ -945,6 +945,16 @@ Verglichen wird über eine zweite, von der Datenbank gepflegte Spalte `plz_zahl`
 
 Die Spalte ist `generated always as … stored` und nicht von der Anwendung gefüllt: Sonst gäbe es einen Weg, die PLZ zu ändern, ohne die Zahl nachzuziehen — den Import zum Beispiel.
 
+**Was in den beiden Feldern ankommt, wird zuerst gekürzt.** Eine Texteingabe wird zu einer Zahl, und dazwischen liegen zwei Fallen, die beide in der Prüfung aufgetreten sind:
+
+*Keine Ziffer ist nicht null.* `Number("")` ist 0. Aus „abcd" wurde damit ein „ab 0" — das sortiert still alle Adressen ohne PLZ aus und behauptet im Hinweis über der Liste trotzdem „PLZ ab abcd". Ein Filter, der etwas anderes tut, als er sagt, ist schlimmer als keiner.
+
+*Zu viele Ziffern passen nicht in ein `int`.* Zwanzig Ziffern im Feld, und Postgres weist die ganze Abfrage ab; der Datenbankfehler stand für alle sichtbar in der Maske.
+
+Beides erledigt `bereichsende()` in `src/lib/filter-bereich.ts`: nur Ziffern, höchstens neun davon — dieselbe Grenze, die die Datenbank für `plz_zahl` zieht —, und ohne Ziffer gar kein Filter. Die Funktion liegt in einem eigenen Modul, weil beide Seiten sie brauchen: die Abfrage auf dem Server und das Filterfenster im Browser, und `listen-spalten` zieht den Supabase-Server mit.
+
+Angewendet wird sie an **drei** Stellen, und das ist kein Versehen: beim Einlesen der Adresse, beim Bauen der Abfrage und im Filterfenster selbst — dort sowohl für das, was im Feld steht, als auch für das, was beim Verlassen des Feldes in die Adresse geschrieben wird. So steht im Feld, im Zähler am Knopf, im Hinweis über der Liste und in der Abfrage immer derselbe Wert. „CH-4400" wird überall zu „4400", „abcd" überall zu gar nichts.
+
 **Ort: Auswahl statt Eingabe.** Wer „Oftringen" tippen muss, tippt irgendwann „oftringen " und findet nichts. Die Liste zeigt die Orte, die im Bestand wirklich vorkommen, mit ihrer Anzahl. Sie kommt aus einer eigenen Datenbankfunktion, weil PostgREST kein `distinct` kennt — sonst müsste die Seite alle Ortsangaben holen und im Browser zusammenfassen, bei 10'000 Adressen zehn Abfragen für eine Auswahlliste.
 
 Diese Funktion läuft **ausdrücklich ohne `security definer`**: Mit den Rechten des Aufrufers greifen die Sichtbarkeitsregeln von `kunden`, und sie sieht die Orte des eigenen Mandanten. Mit `definer` wäre es eine Liste aller Ortschaften aller Betriebe — so entsteht ein Leck aus einer Bequemlichkeit.

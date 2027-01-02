@@ -1,6 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { KUNDEN_SPALTEN } from "@/lib/kunden-spalten";
 import { filterAus, type Filterwahl } from "@/lib/listen-spalten";
+import { bereichsende } from "@/lib/filter-bereich";
 
 // Die Abfrage hinter der Adressliste – an EINER Stelle.
 //
@@ -86,14 +87,14 @@ export function baueKundenabfrage(
     const spalte = KUNDEN_SPALTEN.find((s) => s.key === key);
     const feld = spalte?.bereichsFeld ?? spalte?.feld;
     if (!feld) continue;
-    const zahl = (w: string) => {
-      const n = Number(w.replace(/[^0-9]/g, ""));
-      return Number.isFinite(n) && w.trim() !== "" ? n : null;
-    };
-    const von = bereich.von ? zahl(bereich.von) : null;
-    const bis = bereich.bis ? zahl(bereich.bis) : null;
-    if (von !== null) query = query.gte(feld, von);
-    if (bis !== null) query = query.lte(feld, bis);
+    // `bereichsende` hat die Enden schon beim Einlesen auf Ziffern
+    // gebracht. Hier noch einmal: Eine Filterwahl kann auch von Hand
+    // gebaut werden, und eine Zahl, die nicht in ein int passt, lässt
+    // Postgres die ganze Abfrage abweisen.
+    const von = bereichsende(bereich.von);
+    const bis = bereichsende(bereich.bis);
+    if (von !== null) query = query.gte(feld, Number(von));
+    if (bis !== null) query = query.lte(feld, Number(bis));
   }
 
   // c) genau dieser Wert. Gross-/Kleinschreibung egal, damit „zürich"

@@ -44,6 +44,8 @@ Zwei Spalten können mehr:
 
 Pro Spalte gilt entweder das eine oder das andere: Wer einen Ort auswählt, dessen „nur ohne Ort“ geht zurück auf „alle“ – beides zusammen wäre ein Widerspruch.
 
+In den beiden PLZ-Feldern zählen nur Ziffern. „CH-4400“ wird zu „4400“, und was gar keine Ziffer enthält, wird still verworfen statt als Filter zu gelten – die Liste zeigt dann wieder alles, und der Zähler am Knopf sagt es auch.
+
 Ein gesetzter Filter steht gut sichtbar über der Liste, samt Anzahl und einem Link, der ihn wieder entfernt. Das ist Absicht: Eine gefilterte Liste, die aussieht wie die ganze, fällt einem erst im Serienbrief auf.
 
 **Als Excel herunterladen**: Der Knopf „Excel“ gibt die Liste als Tabelle aus. Zwei Dinge dazu:
