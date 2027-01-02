@@ -127,7 +127,7 @@ export default async function KundenPage({
             {(gesamt ?? 0) === 1 ? "Eintrag" : "Einträge"}
           </span>
           <Link href={ohneFilter} className="text-arcos-steel hover:underline">
-            Filter weg
+            Filter entfernen
           </Link>
         </div>
       )}

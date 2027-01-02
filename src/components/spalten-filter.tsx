@@ -28,10 +28,61 @@ export type FilterEintrag = {
 // Beides zugleich wäre widersprüchlich („Ort: Oftringen" und „ohne
 // Ort"), deshalb hebt das eine das andere auf – still, aber sichtbar:
 // Das andere Feld steht danach auf „alle".
+
+// Ab wie vielen Werten die Auswahlliste ein Suchfeld bekommt. Darunter
+// sieht man die ganze Liste auf einen Blick, und ein Suchfeld wäre ein
+// Bedienschritt für nichts.
+const SUCHE_AB = 12;
+
 export function SpaltenFilter({ alle }: { alle: FilterEintrag[] }) {
   const [offen, setOffen] = useState(false);
   const router = useRouter();
   const params = useSearchParams();
+
+  /**
+   * Was in den „von – bis"-Feldern steht, solange niemand navigiert hat.
+   *
+   * Die Felder waren unkontrolliert (`defaultValue`), und React schreibt
+   * einen solchen Wert nach dem ersten Mal nicht mehr neu. „Alle Filter
+   * entfernen" nahm den Filter also weg, liess die Zahlen aber stehen,
+   * bis man das Fenster schloss und wieder öffnete – die Maske behauptete
+   * einen Filter, den die Liste nicht hatte.
+   *
+   * Jetzt zeigt das Feld den Entwurf, wenn es einen gibt, sonst den Wert
+   * aus der Adresse. Nach jeder Navigation ist der Entwurf weg.
+   */
+  const [entwurf, setEntwurf] = useState<Record<string, string>>({});
+
+  // Zurücksetzen beim Rendern und nicht in einem Effekt: Ein Effekt
+  // liefe NACH dem Zeichnen, und für einen Augenblick stünde die alte
+  // Zahl im Feld. React nennt das „Zustand anpassen, wenn sich etwas
+  // geändert hat"; `gesehen` merkt sich, welche Adresse schon verarbeitet
+  // ist.
+  const adresse = params.toString();
+  const [gesehen, setGesehen] = useState(adresse);
+  if (gesehen !== adresse) {
+    setGesehen(adresse);
+    setEntwurf({});
+  }
+
+  /** Die Sucheingabe über einer Auswahlliste. Gehört zur Ansicht und
+   *  nicht in die Adresse: Sie filtert die LISTE, nicht die Daten. */
+  const [suche, setSuche] = useState<Record<string, string>>({});
+
+  function bereichswert(name: string) {
+    return entwurf[name] ?? bereichsende(params.get(name)) ?? "";
+  }
+
+  function uebernimm(key: string, name: string, roh: string) {
+    const wert = bereichsende(roh) ?? "";
+    setEntwurf((a) => ({ ...a, [name]: wert }));
+    setze(key, name, wert);
+  }
+
+  function schliesse() {
+    setOffen(false);
+    setSuche({});
+  }
 
   const anzahlAktiv = alle.filter((s) => {
     const w = params.get(`f_${s.key}`);
@@ -133,8 +184,11 @@ export function SpaltenFilter({ alle }: { alle: FilterEintrag[] }) {
                         type="text"
                         inputMode="numeric"
                         aria-label={`${s.titel} von`}
-                        defaultValue={bereichsende(params.get(`fv_${s.key}`)) ?? ""}
-                        onBlur={(e) => setze(s.key, `fv_${s.key}`, bereichsende(e.target.value) ?? "")}
+                        value={bereichswert(`fv_${s.key}`)}
+                        onChange={(e) =>
+                          setEntwurf((a) => ({ ...a, [`fv_${s.key}`]: e.target.value }))
+                        }
+                        onBlur={(e) => uebernimm(s.key, `fv_${s.key}`, e.target.value)}
                         onKeyDown={(e) => {
                           if (e.key === "Enter") e.currentTarget.blur();
                         }}
@@ -146,8 +200,11 @@ export function SpaltenFilter({ alle }: { alle: FilterEintrag[] }) {
                         type="text"
                         inputMode="numeric"
                         aria-label={`${s.titel} bis`}
-                        defaultValue={bereichsende(params.get(`fb_${s.key}`)) ?? ""}
-                        onBlur={(e) => setze(s.key, `fb_${s.key}`, bereichsende(e.target.value) ?? "")}
+                        value={bereichswert(`fb_${s.key}`)}
+                        onChange={(e) =>
+                          setEntwurf((a) => ({ ...a, [`fb_${s.key}`]: e.target.value }))
+                        }
+                        onBlur={(e) => uebernimm(s.key, `fb_${s.key}`, e.target.value)}
                         onKeyDown={(e) => {
                           if (e.key === "Enter") e.currentTarget.blur();
                         }}
@@ -160,21 +217,64 @@ export function SpaltenFilter({ alle }: { alle: FilterEintrag[] }) {
                     </div>
                   )}
 
-                  {s.art === "auswahl" && (
-                    <select
-                      aria-label={`${s.titel} auswählen`}
-                      value={params.get(`fw_${s.key}`) ?? ""}
-                      onChange={(e) => setze(s.key, `fw_${s.key}`, e.target.value)}
-                      className="w-full rounded border border-gray-300 px-2 py-1 text-sm focus:outline-none focus:ring-2 focus:ring-arcos-steel"
-                    >
-                      <option value="">– bestimmten {s.titel} wählen –</option>
-                      {(s.werte ?? []).map((w) => (
-                        <option key={w.wert} value={w.wert}>
-                          {w.wert} ({w.anzahl})
-                        </option>
-                      ))}
-                    </select>
-                  )}
+                  {s.art === "auswahl" &&
+                    (() => {
+                      const werte = s.werte ?? [];
+                      const gewaehlt = params.get(`fw_${s.key}`) ?? "";
+                      const text = (suche[s.key] ?? "").trim().toLowerCase();
+
+                      // Der gewählte Wert bleibt IMMER in der Liste, auch
+                      // wenn die Suche ihn nicht trifft. Sonst stünde im
+                      // Feld nichts, während die Liste daneben gefiltert
+                      // ist – das sieht aus wie „kein Filter".
+                      const sichtbar = text
+                        ? werte.filter(
+                            (w) =>
+                              w.wert.toLowerCase().includes(text) || w.wert === gewaehlt,
+                          )
+                        : werte;
+                      const treffer = text
+                        ? sichtbar.filter((w) => w.wert.toLowerCase().includes(text)).length
+                        : sichtbar.length;
+
+                      return (
+                        <div className="space-y-1.5">
+                          {werte.length >= SUCHE_AB && (
+                            <input
+                              type="search"
+                              aria-label={`${s.titel} in der Liste suchen`}
+                              value={suche[s.key] ?? ""}
+                              onChange={(e) =>
+                                setSuche((a) => ({ ...a, [s.key]: e.target.value }))
+                              }
+                              placeholder={`${s.titel} suchen – grenzt die Liste ein`}
+                              className="w-full rounded border border-gray-300 px-2 py-1 text-sm focus:outline-none focus:ring-2 focus:ring-arcos-steel"
+                            />
+                          )}
+
+                          <select
+                            aria-label={`${s.titel} auswählen`}
+                            value={gewaehlt}
+                            onChange={(e) => setze(s.key, `fw_${s.key}`, e.target.value)}
+                            size={text && sichtbar.length > 1 ? Math.min(sichtbar.length + 1, 8) : undefined}
+                            className="w-full rounded border border-gray-300 px-2 py-1 text-sm focus:outline-none focus:ring-2 focus:ring-arcos-steel"
+                          >
+                            <option value="">– bestimmten {s.titel} wählen –</option>
+                            {sichtbar.map((w) => (
+                              <option key={w.wert} value={w.wert}>
+                                {w.wert} ({w.anzahl})
+                              </option>
+                            ))}
+                          </select>
+
+                          {text && treffer === 0 && (
+                            <p className="text-xs text-gray-500">
+                              Kein {s.titel} mit „{suche[s.key]}“.
+                            </p>
+                          )}
+                        </div>
+                      );
+                    })()}
                 </div>
               </li>
             ))}
@@ -187,11 +287,11 @@ export function SpaltenFilter({ alle }: { alle: FilterEintrag[] }) {
               disabled={anzahlAktiv === 0}
               className="text-sm text-gray-500 hover:underline disabled:opacity-50 disabled:no-underline"
             >
-              Alle Filter weg
+              Alle Filter entfernen
             </button>
             <button
               type="button"
-              onClick={() => setOffen(false)}
+              onClick={schliesse}
               className="rounded border px-3 py-1.5 text-sm hover:bg-gray-50"
             >
               Schliessen

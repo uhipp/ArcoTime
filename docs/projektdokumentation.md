@@ -961,6 +961,20 @@ Diese Funktion läuft **ausdrücklich ohne `security definer`**: Mit den Rechten
 
 Wert und „ohne Wert" schliessen einander aus („Ort: Oftringen" und „ohne Ort"). Statt die Kombination zu verbieten und eine Meldung anzuzeigen, gewinnt die letzte Eingabe und das andere Feld geht auf „alle" zurück. Das sieht man, und man muss es nicht verstehen.
 
+**Ab zwölf Werten bekommt die Auswahlliste ein Suchfeld.** Mit siebzehn Orten ist eine Liste noch überschaubar; mit dreihundert sucht man die Ortschaft durch Scrollen, und das ist keine Suche, sondern Glück. Das Feld grenzt die LISTE ein, nicht die Daten — gefiltert wird weiterhin erst mit der Auswahl, und der Suchtext steht deshalb auch nicht in der Adresse. Er gehört zur Ansicht und verschwindet, wenn das Fenster zugeht.
+
+Die Schwelle ist keine Zierde: Darunter sieht man die ganze Liste auf einen Blick, und ein Suchfeld wäre ein Bedienschritt für nichts.
+
+Zwei Dinge, die ein Suchfeld über einer Auswahlliste leicht kaputt macht, und wie sie hier gelöst sind: **Der gewählte Wert bleibt immer in der Liste**, auch wenn die Suche ihn nicht trifft — sonst stünde im Feld nichts, während daneben gefiltert ist, und das sieht aus wie „kein Filter". Und **trifft die Suche gar nichts**, sagt es ein Satz darunter, statt eine leere Liste hinzustellen, der man nicht ansieht, ob sie leer ist oder kaputt.
+
+### 17.2.1 Warum die Felder jetzt kontrolliert sind
+
+Die beiden PLZ-Felder waren unkontrolliert (`defaultValue`). React schreibt einen solchen Wert nach dem ersten Zeichnen nicht mehr neu — „Alle Filter entfernen" nahm den Filter also weg, liess die Zahlen aber im Feld stehen, bis man das Fenster schloss und wieder öffnete. Ein Anzeigefehler, aber kein harmloser: Die Maske behauptete einen Filter, den die Liste nicht hatte, und genau das ist die Sorte Irrtum, gegen die der Hinweis über der Liste gebaut wurde.
+
+Jetzt zeigt das Feld einen *Entwurf*, solange getippt wird, und sonst den Wert aus der Adresse. Der Entwurf verfällt bei jeder Navigation. Zurückgesetzt wird er **beim Rendern** und nicht in einem Effekt: Ein Effekt liefe nach dem Zeichnen, und für einen Augenblick stünde die alte Zahl im Feld.
+
+Der Knopf heisst jetzt „Alle Filter entfernen" und der Link über der Liste „Filter entfernen". „Filter weg" war eine Notiz an sich selbst, keine Beschriftung.
+
 ### 17.3 Der Excel-Export
 
 Zwei Entscheidungen, die man der Datei nicht ansieht:

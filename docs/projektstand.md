@@ -664,6 +664,26 @@ Gegengeprüft gegen eine Zählung in der Datenbank: 4000–4999 = 21,
 ab 8000 = 3, ab 4400 = 20, Ort Oftringen = 1, ohne PLZ = 1, ohne Ort
 = 1, und drei Filter zugleich (PLZ-Bereich, Ort, mit E-Mail) = 3.
 
+**Aus der Rückmeldung vom selben Tag** kamen drei Änderungen. Der
+Knopf hiess „Alle Filter weg", der Link über der Liste „Filter weg" –
+beides jetzt „entfernen". Die beiden PLZ-Felder waren unkontrolliert
+(`defaultValue`), und React schreibt einen solchen Wert nach dem
+ersten Zeichnen nicht mehr neu: „Alle Filter entfernen" nahm den
+Filter weg, liess die Zahlen aber stehen, bis man das Fenster schloss
+und wieder öffnete. Ein Anzeigefehler, aber die Maske behauptete
+damit einen Filter, den die Liste nicht hatte.
+
+Und die Auswahlliste bekommt ab zwölf Werten ein **Suchfeld**
+darüber. Mit siebzehn Orten geht es ohne; mit dreihundert sucht man
+durch Scrollen. Das Feld grenzt die LISTE ein, nicht die Daten, und
+steht deshalb nicht in der Adresse. Der gewählte Wert bleibt immer in
+der Liste, auch wenn die Suche ihn nicht trifft – sonst stünde im
+Feld nichts, während daneben gefiltert ist.
+
+Geprüft mit beiden Mandanten: Arcos Group (17 Orte) bekommt das
+Suchfeld, Demo AG (6 Orte) nicht; „Alle Filter entfernen" leert die
+PLZ-Felder jetzt sofort, ohne das Fenster zu schliessen.
+
 ---
 
 ## 10. Wie wir arbeiten
