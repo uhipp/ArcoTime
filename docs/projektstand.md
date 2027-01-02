@@ -684,6 +684,23 @@ Geprüft mit beiden Mandanten: Arcos Group (17 Orte) bekommt das
 Suchfeld, Demo AG (6 Orte) nicht; „Alle Filter entfernen" leert die
 PLZ-Felder jetzt sofort, ohne das Fenster zu schliessen.
 
+Ein Nachtrag aus der Benutzung: Die aufgeklappte Liste hing an
+„mehr als ein Treffer". Sie stand also offen, solange die Suche
+mehrdeutig war, und klappte zu, sobald sie eindeutig wurde – genau
+im nützlichsten Augenblick musste man ein zweites Mal hineinklicken.
+Jetzt bleibt sie offen, solange gesucht wird (mindestens zweizeilig,
+weil `size={1}` wieder wie ein zugeklapptes Feld aussieht), und
+bleibt genau einer übrig, setzt ihn die Eingabetaste. Bei mehreren
+Treffern tut sie nichts.
+
+Gegengeprüft mit echter Anmeldung bei Arcos Group, jede Zahl gegen
+die Datenbank: „Si" → Sissach (2), Liste offen, Eingabetaste setzt
+den Filter, 2 Einträge. „kinden" → Gelterkinden (3) und Känerkinden
+(3), Eingabetaste tut nichts. „ting" → Itingen (1), ein Klick
+genügt, 1 Eintrag. „xyz" mit gewähltem Ort → der gewählte bleibt
+stehen, Hinweis darunter; ohne gewählten Ort bleibt die Liste
+zugeklappt statt leer offen.
+
 ---
 
 ## 10. Wie wir arbeiten

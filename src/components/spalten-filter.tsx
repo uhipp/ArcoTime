@@ -234,8 +234,20 @@ export function SpaltenFilter({ alle }: { alle: FilterEintrag[] }) {
                           )
                         : werte;
                       const treffer = text
-                        ? sichtbar.filter((w) => w.wert.toLowerCase().includes(text)).length
-                        : sichtbar.length;
+                        ? sichtbar.filter((w) => w.wert.toLowerCase().includes(text))
+                        : sichtbar;
+
+                      // Wie viele Zeilen die Liste offen zeigt. Solange
+                      // gesucht wird, bleibt sie offen – auch beim LETZTEN
+                      // Treffer. Sie dort zuklappen zu lassen hiesse: erst
+                      // zu Ende tippen, dann die Liste wieder aufklappen,
+                      // um das zu wählen, was als Einziges dasteht.
+                      // Mindestens zwei Zeilen, weil `size={1}` wieder wie
+                      // ein zugeklapptes Feld aussieht.
+                      const zeilen =
+                        text && sichtbar.length > 0
+                          ? Math.min(Math.max(sichtbar.length + 1, 2), 8)
+                          : undefined;
 
                       return (
                         <div className="space-y-1.5">
@@ -247,6 +259,16 @@ export function SpaltenFilter({ alle }: { alle: FilterEintrag[] }) {
                               onChange={(e) =>
                                 setSuche((a) => ({ ...a, [s.key]: e.target.value }))
                               }
+                              // Bleibt genau einer übrig, setzt die
+                              // Eingabetaste ihn. Wer den Ort ganz
+                              // ausschreibt, hat sich entschieden und soll
+                              // nicht noch in die Liste greifen müssen.
+                              onKeyDown={(e) => {
+                                if (e.key !== "Enter") return;
+                                e.preventDefault();
+                                if (treffer.length === 1)
+                                  setze(s.key, `fw_${s.key}`, treffer[0].wert);
+                              }}
                               placeholder={`${s.titel} suchen – grenzt die Liste ein`}
                               className="w-full rounded border border-gray-300 px-2 py-1 text-sm focus:outline-none focus:ring-2 focus:ring-arcos-steel"
                             />
@@ -256,7 +278,7 @@ export function SpaltenFilter({ alle }: { alle: FilterEintrag[] }) {
                             aria-label={`${s.titel} auswählen`}
                             value={gewaehlt}
                             onChange={(e) => setze(s.key, `fw_${s.key}`, e.target.value)}
-                            size={text && sichtbar.length > 1 ? Math.min(sichtbar.length + 1, 8) : undefined}
+                            size={zeilen}
                             className="w-full rounded border border-gray-300 px-2 py-1 text-sm focus:outline-none focus:ring-2 focus:ring-arcos-steel"
                           >
                             <option value="">– bestimmten {s.titel} wählen –</option>
@@ -267,7 +289,7 @@ export function SpaltenFilter({ alle }: { alle: FilterEintrag[] }) {
                             ))}
                           </select>
 
-                          {text && treffer === 0 && (
+                          {text && treffer.length === 0 && (
                             <p className="text-xs text-gray-500">
                               Kein {s.titel} mit „{suche[s.key]}“.
                             </p>

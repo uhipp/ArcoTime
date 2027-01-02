@@ -40,7 +40,7 @@ Hier verwaltest du deine Kundenstammdaten – Grundlage für Projekte, Zeiterfas
 Zwei Spalten können mehr:
 
 * **PLZ** hat zusätzlich ein **von – bis**. „4000 bis 4999“ gibt die ganze Region Basel; eines von beiden genügt, „ab 8000“ geht also auch. Verglichen wird als Zahl, nicht als Text – sonst käme eine fünfstellige deutsche Postleitzahl an der falschen Stelle.
-* **Ort** hat zusätzlich eine **Auswahlliste** der Orte, die bei euch wirklich vorkommen, mit Anzahl dahinter. Du wählst „Oftringen (1)“ aus, statt es zu tippen – und triffst es auch dann, wenn es in den Daten mal mit anderer Gross-/Kleinschreibung steht. Ab zwölf Orten steht ein **Suchfeld** darüber: Tippst du „kinden“, bleiben Gelterkinden und Känerkinden stehen – das spart das Scrollen, wenn die Liste erst einmal lang ist. Das Suchfeld grenzt nur die Liste ein, gefiltert wird weiterhin erst mit der Auswahl.
+* **Ort** hat zusätzlich eine **Auswahlliste** der Orte, die bei euch wirklich vorkommen, mit Anzahl dahinter. Du wählst „Oftringen (1)“ aus, statt es zu tippen – und triffst es auch dann, wenn es in den Daten mal mit anderer Gross-/Kleinschreibung steht. Ab zwölf Orten steht ein **Suchfeld** darüber: Tippst du „kinden“, bleiben Gelterkinden und Känerkinden stehen – das spart das Scrollen, wenn die Liste erst einmal lang ist. Das Suchfeld grenzt nur die Liste ein, gefiltert wird weiterhin erst mit der Auswahl. Bleibt genau ein Ort übrig, genügt die **Eingabetaste** – wer den Ort ganz ausschreibt, muss nicht noch in die Liste greifen. Die Liste bleibt beim Tippen offen, auch beim letzten Treffer.
 
 Pro Spalte gilt entweder das eine oder das andere: Wer einen Ort auswählt, dessen „nur ohne Ort“ geht zurück auf „alle“ – beides zusammen wäre ein Widerspruch.
 

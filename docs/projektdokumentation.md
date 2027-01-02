@@ -967,6 +967,10 @@ Die Schwelle ist keine Zierde: Darunter sieht man die ganze Liste auf einen Blic
 
 Zwei Dinge, die ein Suchfeld über einer Auswahlliste leicht kaputt macht, und wie sie hier gelöst sind: **Der gewählte Wert bleibt immer in der Liste**, auch wenn die Suche ihn nicht trifft — sonst stünde im Feld nichts, während daneben gefiltert ist, und das sieht aus wie „kein Filter". Und **trifft die Suche gar nichts**, sagt es ein Satz darunter, statt eine leere Liste hinzustellen, der man nicht ansieht, ob sie leer ist oder kaputt.
 
+**Das dritte Ding, und das teuerste: Die Liste darf beim letzten Treffer nicht zuklappen.** Die aufgeklappte Liste hing zuerst an `sichtbar.length > 1` — eine Zeile zu zeigen schien sich nicht zu lohnen. Das Ergebnis war das Gegenteil: Solange die Suche mehrdeutig war, stand die Auswahl offen da; sobald sie eindeutig wurde, klappte sie zu. Genau im nützlichsten Augenblick, und nur dort, musste man ein zweites Mal hineinklicken. Wer „Sissach" fertig tippt, ist fertig mit Entscheiden, nicht mittendrin.
+
+Solange gesucht wird, bleibt die Liste deshalb offen — mindestens zweizeilig, weil `size={1}` wieder aussieht wie ein zugeklapptes Feld. Zugeklappt wird nur, wenn gar nichts mehr dasteht; dann sagt der Satz darunter, warum. Und bleibt **genau einer** übrig, setzt ihn die Eingabetaste: Wer den Ort ausschreibt, hat gewählt und soll nicht noch mit der Maus in eine einzeilige Liste greifen. Bei mehreren Treffern tut die Eingabetaste nichts — „kinden" ist keine Entscheidung, und eine Maske, die sich eine ausdenkt, ist schlimmer als eine, die wartet.
+
 ### 17.2.1 Warum die Felder jetzt kontrolliert sind
 
 Die beiden PLZ-Felder waren unkontrolliert (`defaultValue`). React schreibt einen solchen Wert nach dem ersten Zeichnen nicht mehr neu — „Alle Filter entfernen" nahm den Filter also weg, liess die Zahlen aber im Feld stehen, bis man das Fenster schloss und wieder öffnete. Ein Anzeigefehler, aber kein harmloser: Die Maske behauptete einen Filter, den die Liste nicht hatte, und genau das ist die Sorte Irrtum, gegen die der Hinweis über der Liste gebaut wurde.

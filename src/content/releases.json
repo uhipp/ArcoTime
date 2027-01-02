@@ -38,7 +38,7 @@
       },
       {
         "typ": "neu",
-        "text": "**Ortsfilter mit Auswahlliste.** Unter „Filter“ steht bei Ort jetzt eine Liste der Orte, die bei euch wirklich vorkommen, mit der Anzahl dahinter. Ihr wählt „Oftringen (1)“ aus, statt es zu tippen. Ab zwölf Orten steht ein Suchfeld über der Liste: „kinden“ lässt Gelterkinden und Känerkinden stehen, damit ihr bei langen Listen nicht scrollen müsst."
+        "text": "**Ortsfilter mit Auswahlliste.** Unter „Filter“ steht bei Ort jetzt eine Liste der Orte, die bei euch wirklich vorkommen, mit der Anzahl dahinter. Ihr wählt „Oftringen (1)“ aus, statt es zu tippen. Ab zwölf Orten steht ein Suchfeld über der Liste: „kinden“ lässt Gelterkinden und Känerkinden stehen, damit ihr bei langen Listen nicht scrollen müsst. Die Liste bleibt beim Tippen offen – auch beim letzten Treffer –, und bleibt genau ein Ort übrig, genügt die Eingabetaste."
       }
     ]
   },
